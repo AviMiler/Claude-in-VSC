@@ -98,3 +98,16 @@ The user's three problems: (1) the context window is small (64,000; local qwen3.
 ## 5. Product proposal of 2026-11-17 (comparison with the official extension 2.1.322)
 
 `PRODUCT_PROPOSAL.md` (Hebrew) holds about 45 proposals with ids, grouped L (local slow/weak model), M (what the model receives), P (unused CLI control requests), R (change review), Q (small improvements), X (extensions), A (architecture). **Decided 2026-11-17 and moved to `PLAN.md` section 11:** the `L-1` indicator, `M-1`, `R-1`, the control-request probe. **All the others are 💡, not yet discussed;** they stay in that document and are reviewed with the user one by one (user decision 2026-11-17). Its appendix A holds the absorbed 2026-11-10 review. Several items there restated ideas from section 4 above. 4.2e and 4.3e were approved as `M-1`. **Removed 2026-11-24 (user):** every proposal with no counterpart in the official extension (`L-2` to `L-9`, `M-2`, `M-5`, `M-7`, `M-8`, `X-2`, `A-5`), and with them the matching ideas here: 4.1a, 4.1c, 4.3c (`M-2`), 4.1d (`L-7`), 4.1e (`L-6`), 4.2c (`M-8`), 4.3a (`M-5`), the 4.4 order that ranked them, and section 6 (external components, `A-5`). The remaining section-4 ideas are not ranked.
+
+## 6. Refresh the context gauge on demand and during a turn (requested 2026-12-03)
+
+**Status:** 💡 requested by the user, not yet reviewed. A GUI-only change (it only asks the CLI for a number it already gives), so it does not conflict with the GUI-only rule of 2026-11-24.
+
+**Today:** the usage gauge (context window fill, not the plan quota) is recalculated only after `initialize` (also after a model switch) and after each turn's `result` (`refreshContextMeter`, `src/panels/context-meter.js`; called from `src/panels/conversation.js`). During a turn it shows the value from the end of the previous turn.
+
+**Request:** the window should be recalculated on every click, also in the middle of a conversation / turn.
+
+- **6.1 Refresh on click or hover of the gauge:** the webview (`webview/chat/usage-gauge.js`, `open()`) posts a message to the host, which calls `refreshContextMeter`. Small and safe; the card shows the new numbers when the answer arrives.
+- **6.2 Optional: automatic refresh during a turn:** for example after each tool use ends, throttled to one request per few seconds, so the gauge moves while Claude works.
+- **Open / to check first:** control requests are written to the CLI at once (`interrupt` already works mid-turn), but it is **not verified** that the CLI answers `get_context_usage` while a turn is running, or that it counts the partly written answer. Check with `dev/fake-claude.js` and then the real CLI (2.1.246) before building 6.2; 6.1 does not depend on it.
+- **Not part of this item:** the plan quota (5-hour / weekly) is not shown anywhere in the extension; showing it would be a separate idea and needs a check of what the CLI exposes.
