@@ -24,7 +24,9 @@ const { buildErrorCard } = require('./error-card');
 const { launchSettings } = require('../models/launch');
 const { isNoVisionError } = require('../models/filter');
 const { ModelSwitcher } = require('./model-switch');
-const { refreshContextMeter, needsWindowRead, readWindow, launchWindowFor, announceWindow } = require('./context-meter');
+const {
+  refreshContextMeter, needsWindowRead, readWindow, launchWindowFor, announceWindow, refreshMidTurn, cancelMidTurn,
+} = require('./context-meter');
 const editLog = require('../diff/edit-log');
 const { runDiffCommand, showFileDiff } = require('../diff/diff-command');
 const { changesCardMessage } = require('../diff/changes-card');
@@ -84,6 +86,8 @@ class Conversation {
     this.launch = null; // the context window the running CLI was started with: { window, source, real }
     this.lastReportedModel = ''; // the model name the CLI last reported (names the default model for /api/ps)
     this.windowNoticed = new Set(); // "window differs" notices already shown for this process
+    this.lastOllamaLoad = null; // the last L-1 load state read after a result; mid-turn gauge posts reuse it
+    this.contextThrottle = null; // throttle of the mid-turn gauge refresh (context-meter.js)
     this.whenStarted = Promise.resolve(); // settles when the first start (after the /api/ps read) has run
     this.busy = false;
     this.hasMessages = false;
@@ -227,6 +231,7 @@ class Conversation {
     // Synchronous: the window comes from the user's setting or the cache the /api/ps reads fill.
     this.launch = launchWindowFor(this);
     this.windowNoticed = new Set();
+    cancelMidTurn(this);
     const settings = launchSettings({ model: this.model, window: this.launch.window });
     const args = buildArgs({
       permissionMode: this.permissionMode,
@@ -275,6 +280,7 @@ class Conversation {
           if (ev.permissionMode) this.permissionMode = ev.permissionMode;
         }
       }
+      refreshMidTurn(this, events);
       this.trackPlan(events);
       this.autosaveForTools(events);
       this.diagnostics.observe(events);
@@ -331,6 +337,7 @@ class Conversation {
     this.busy = false;
     this.stopping = false;
     clearTimeout(this.stopTimer);
+    cancelMidTurn(this);
     this.models.onTurnEnd(ev);
     if (ev.kind === 'result') {
       setImmediate(() => refreshContextMeter(this));
@@ -367,6 +374,7 @@ class Conversation {
     if (!this.proc) return;
     const proc = this.proc;
     this.proc = null;
+    cancelMidTurn(this);
     this.denyAllPending(proc);
     proc.kill();
   }

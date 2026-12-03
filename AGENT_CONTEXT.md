@@ -30,21 +30,15 @@ Pick model and effort per task/subagent by real difficulty: trivial edits → Ha
 - **Split big work** into short agents (build, then docs), not one agent past 200k tokens.
 
 ## Last changes (newest first; details in CHANGELOG.md)
-- 2026-11-24 Q-9: Ctrl+F or `/find` searches the open conversation (CSS highlights); the drawer's search box also matches words inside past conversations (`transcripts.searchSessions`, read-only); suite 428/428, unit-tested only.
-- 2026-11-24 P-3: "לרקע" button on a running Bash tool (`background_tasks {tool_use_id}`); suite 424/424, unit-tested only; the real CLI answer on a running tool is unverified.
-- 2026-11-24 Q-8: `/claudemd` and command `claude-local.openClaudeMd` open the project `CLAUDE.md` or offer to create it (no token count); suite 423/423, unit-tested only.
-- 2026-11-24 Q-6: live status-bar item (working + timer / waiting / finished) from `status-summary.js`; suite 420/420, unit-tested only.
-- 2026-11-24 Q-5: focus view toggle (`/focus`, command `claude-local.focusView`, Ctrl+Alt+F in the chat); task list and running tool stay visible; suite 413/413, unit-tested only.
-- 2026-11-24 Q-7: settings `chatFontSize` / `codeFontSize` (0 = follow VS Code); suite 412/412, unit-tested only.
-- 2026-11-24 Q-1: setting `claudeLocal.defaultPermissionMode` (start mode of a new conversation, `--permission-mode`); suite 411/411, unit-tested only.
-- 2026-11-24 docs: GUI-only rule recorded; rejected proposals removed from `PRODUCT_PROPOSAL.md`.
-- 2026-11-24 docs: `PLAN.md` trimmed to gaps against the official extension.
-- 2026-11-24 dev: VSIX build script.
-- 2026-11-24 M-3: nav-tool guidance via `appendSystemPrompt` (setting `claudeLocal.navGuidance`); suite 410/410, unit-tested only.
-- 2026-11-24 R-1 (per-block approval via comment threads), window per model, L-1, telemetry off; suite 403/403, unit-tested only.
+- 2026-12-03 gauge during a turn (FUTURE_FEATURES 6.2): throttled `get_context_usage` after each assistant message / tool result (`context-meter.js`, hook in `conversation.js`); suite 435/435, unit-tested only; real-CLI growth inside a tool turn unverified (drop if it does not grow); 6.1 (refresh on click) still open.
+- 2026-11-24 Q-9: Ctrl+F or `/find` searches the open conversation; the drawer's search also matches words inside past conversations; suite 428/428, unit-tested only.
+- 2026-11-24 P-3: "לרקע" button on a running Bash tool (`background_tasks {tool_use_id}`); suite 424/424, unit-tested only; real CLI answer unverified.
+- 2026-11-24 Q-8: `/claudemd` and `claude-local.openClaudeMd` open the project `CLAUDE.md` or offer to create it; suite 423/423, unit-tested only.
+- 2026-11-24 Q-6: live status-bar item (working + timer / waiting / finished); suite 420/420, unit-tested only.
 
 ## Next steps (detail: `PLAN.md`, `spec.md` "Verification status", `dev/must-check.txt`)
 - User runs real-VS-Code checks: R-1, window per model, L-1 (`dev/must-check.txt` 7.6.2) and M-3 (6.4).
+- Real-CLI check of the gauge during a turn: a tool-using turn ("read three files and summarise") must step the gauge up between tool uses, else drop 6.2 (`FUTURE_FEATURES.md` section 6); 6.1 (refresh on click) not built.
 - Everything is unverified in real VS Code and the real CLI; open checks in `dev/open-checks.txt`.
 - Build queue (user, 2026-11-24, `PLAN.md` section 11 "Review under the GUI-only rule"): P-3, Q-1, Q-5, Q-6, Q-7, Q-8 (open only), Q-9, R-2; R-4, M-4, X-3 only after a CLI 2.1.246 check; M-6, X-4, Q-4 wait for a CLI upgrade; 4.1g is a check file only; infrastructure A-1, A-2. Rejected: P-1 (`/btw` stays a separate process), P-2/4.3g. Already-built extension features stay.
 - M-1 same-turn hook upgrade is rejected (GUI-only rule); CLI upgrade: no (stay on 2.1.246).

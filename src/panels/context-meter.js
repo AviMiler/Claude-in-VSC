@@ -8,6 +8,8 @@
 // src/models/launch.js) unless the user set CLAUDE_CODE_MAX_CONTEXT_TOKENS. The gauge shows the real
 // window when known, else the last one seen, else the window the CLI was started with, else the CLI's
 // own maxTokens. One /api/ps answer feeds both the window and the load state.
+// During a turn the gauge is refreshed after each completed assistant message / tool result, throttled
+// (FUTURE_FEATURES.md 6.2); those refreshes never read /api/ps.
 const { pickLaunchWindow } = require('../models/launch');
 const { resolveOllamaUrl, readOllama, cachedWindow, ollamaModelName } = require('../models/ollama');
 const { readCliSettingsEnv } = require('../models/gateway');
@@ -151,11 +153,64 @@ function announceWindow(conv, real) {
   conv.post({ type: 'notice', text });
 }
 
+// Pure: whether a translated stream event is a completed assistant block or a tool result (never a
+// streaming delta or the not-yet-final tool_use start); those are the points where the CLI's context grows.
+function isMidTurnEvent(ev) {
+  return Boolean(ev) && (ev.kind === 'block' || ev.kind === 'toolResult' || (ev.kind === 'tool' && ev.final === true));
+}
+
+// Throttle with a trailing call: `run` at most once per intervalMs; a trigger inside the interval is
+// held and runs when the interval ends (one pending call at most). now/setTimer/clearTimer are injectable.
+// Returns { trigger(), cancel() }; cancel drops the pending call.
+function createThrottle({ run, intervalMs, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout }) {
+  let last = -Infinity;
+  let timer = null;
+  const fire = () => {
+    timer = null;
+    last = now();
+    run();
+  };
+  return {
+    trigger() {
+      if (timer !== null) return;
+      const wait = last + intervalMs - now();
+      if (wait <= 0) fire();
+      else timer = setTimer(fire, wait);
+    },
+    cancel() {
+      if (timer !== null) clearTimer(timer);
+      timer = null;
+    },
+  };
+}
+
+const MID_TURN_INTERVAL_MS = 2500;
+
+// Called with each batch of translated events: while a turn runs, a completed assistant message or a tool
+// result refreshes the gauge (throttled, midTurn mode: no /api/ps read). Nothing runs outside a turn.
+function refreshMidTurn(conversation, events) {
+  if (!conversation.busy || !conversation.proc || !events.some(isMidTurnEvent)) return;
+  if (!conversation.contextThrottle) {
+    conversation.contextThrottle = createThrottle({
+      intervalMs: MID_TURN_INTERVAL_MS,
+      run: () => { if (conversation.busy && conversation.proc) refreshContextMeter(conversation, { midTurn: true }); },
+    });
+  }
+  conversation.contextThrottle.trigger();
+}
+
+// Drops a pending mid-turn refresh (turn ended, process replaced or killed).
+function cancelMidTurn(conversation) {
+  if (conversation.contextThrottle) conversation.contextThrottle.cancel();
+}
+
 // Asks the CLI, reads /api/ps once, then posts { type: 'context', used, max, source, ...detail, ollama }
 // to the webview (ollama: null = unknown/hidden, { loaded: false }, or { loaded: true, until, permanent }
 // for the L-1 indicator); failures are only logged.
 // Called after `initialize` (also after a model switch, which restarts the CLI) and after each result.
-function refreshContextMeter(conversation) {
+// midTurn: a refresh during a turn; it does not read /api/ps (cached window, last known load state,
+// no "window differs" notice) and is dropped if the turn or the process ended while it waited.
+function refreshContextMeter(conversation, { midTurn = false } = {}) {
   const proc = conversation.proc;
   if (!proc) return;
   const logger = conversation.services.logger;
@@ -163,15 +218,25 @@ function refreshContextMeter(conversation) {
     async (response) => {
       logger.info('context', describeUsage(response));
       if (response && typeof response.model === 'string' && response.model) conversation.lastReportedModel = response.model;
-      const read = await readWindow(conversation);
+      let read;
+      if (midTurn) {
+        const settings = conversation.services.settings.get();
+        const base = resolveOllamaUrl(settings);
+        const name = base ? lookupName(conversation, settings) : '';
+        read = { window: null, load: conversation.lastOllamaLoad || null, base, name };
+      } else {
+        read = await readWindow(conversation);
+        conversation.lastOllamaLoad = read.load || null;
+      }
       if (proc !== conversation.proc) return;
+      if (midTurn && !conversation.busy) return;
       const cached = read.base ? cachedWindow(read.base, read.name) : null;
       const { window, source } = gaugeWindow({ fresh: read.window, cached, launch: conversation.launch });
       const usage = parseContextUsage(response, window);
       if (!usage) return;
       const capped = usage.max !== usage.cliMax ? ` (CLI max=${usage.cliMax})` : '';
-      logger.info('context', `used=${usage.used} max=${usage.max} source=${source}${capped} model=${usage.model || '?'}`);
-      announceWindow(conversation, read.window);
+      logger.info('context', `used=${usage.used} max=${usage.max} source=${source}${capped} model=${usage.model || '?'}${midTurn ? ' (mid-turn)' : ''}`);
+      if (!midTurn) announceWindow(conversation, read.window);
       conversation.post({ type: 'context', used: usage.used, max: usage.max, source, ...contextDetail(response), ollama: read.load });
     },
     (err) => logger.warn('context', `get_context_usage failed: ${err.message}`),
@@ -181,4 +246,5 @@ function refreshContextMeter(conversation) {
 module.exports = {
   parseContextUsage, gaugeWindow, windowNotice, contextDetail, describeUsage,
   needsWindowRead, readWindow, launchWindowFor, announceWindow, refreshContextMeter,
+  isMidTurnEvent, createThrottle, refreshMidTurn, cancelMidTurn,
 };

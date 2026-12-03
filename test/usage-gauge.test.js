@@ -317,3 +317,135 @@ test('loadText and loadTitle: loaded until a time, permanent, not loaded (also o
   assert.strictEqual(L.loadText(undefined, now), '');
   assert.strictEqual(L.loadTitle(null, now), '');
 });
+
+// --- mid-turn refresh (FUTURE_FEATURES.md 6.2) ---------------------------------------------
+const { isMidTurnEvent, createThrottle, refreshMidTurn, cancelMidTurn, refreshContextMeter } = require('../src/panels/context-meter');
+
+test('isMidTurnEvent: completed blocks, final tools and tool results only', () => {
+  assert.strictEqual(isMidTurnEvent({ kind: 'block', blockType: 'text' }), true);
+  assert.strictEqual(isMidTurnEvent({ kind: 'tool', final: true }), true);
+  assert.strictEqual(isMidTurnEvent({ kind: 'toolResult' }), true);
+  assert.strictEqual(isMidTurnEvent({ kind: 'tool', final: false }), false);
+  assert.strictEqual(isMidTurnEvent({ kind: 'delta' }), false);
+  assert.strictEqual(isMidTurnEvent({ kind: 'status' }), false);
+  assert.strictEqual(isMidTurnEvent(null), false);
+});
+
+function fakeClock() {
+  const c = { t: 1000, timers: [] };
+  c.now = () => c.t;
+  c.setTimer = (fn, ms) => { const h = { fn, at: c.t + ms }; c.timers.push(h); return h; };
+  c.clearTimer = (h) => { c.timers = c.timers.filter((x) => x !== h); };
+  c.advance = (ms) => {
+    c.t += ms;
+    for (const h of c.timers.filter((x) => x.at <= c.t)) { c.timers = c.timers.filter((x) => x !== h); h.fn(); }
+  };
+  return c;
+}
+
+test('createThrottle: first call runs now, later ones in the interval collapse into one trailing call', () => {
+  const c = fakeClock();
+  let runs = 0;
+  const th = createThrottle({ run: () => { runs++; }, intervalMs: 2500, now: c.now, setTimer: c.setTimer, clearTimer: c.clearTimer });
+  th.trigger();
+  assert.strictEqual(runs, 1);
+  c.advance(500); th.trigger(); th.trigger();
+  assert.strictEqual(runs, 1);
+  c.advance(1999);
+  assert.strictEqual(runs, 1);
+  c.advance(1);
+  assert.strictEqual(runs, 2); // trailing call at the end of the interval
+  c.advance(10000);
+  assert.strictEqual(runs, 2);
+  th.trigger(); // quiet for longer than the interval: immediate
+  assert.strictEqual(runs, 3);
+});
+
+test('createThrottle: cancel drops the trailing call', () => {
+  const c = fakeClock();
+  let runs = 0;
+  const th = createThrottle({ run: () => { runs++; }, intervalMs: 2500, now: c.now, setTimer: c.setTimer, clearTimer: c.clearTimer });
+  th.trigger(); th.trigger();
+  th.cancel();
+  c.advance(5000);
+  assert.strictEqual(runs, 1);
+});
+
+function fakeConv({ busy = true, ollamaUrl = '' } = {}) {
+  const posts = [];
+  const requests = [];
+  const conv = {
+    busy,
+    posts,
+    requests,
+    launch: { window: 8000, source: 'fallback' },
+    windowNoticed: new Set(),
+    lastOllamaLoad: { loaded: true, until: 'x', permanent: false },
+    services: {
+      logger: { info() {}, warn() {} },
+      settings: { get: () => ({ ollamaUrl, environmentVariables: [] }) },
+    },
+    post: (m) => posts.push(m),
+  };
+  conv.proc = { request: (name) => { requests.push(name); return Promise.resolve({ totalTokens: 500, maxTokens: 9000, model: 'm' }); } };
+  return conv;
+}
+const tick = () => new Promise((r) => setImmediate(r));
+
+test('refreshMidTurn: ignores deltas, an idle conversation and a missing process', async () => {
+  const idle = fakeConv({ busy: false });
+  refreshMidTurn(idle, [{ kind: 'block' }]);
+  const noProc = fakeConv(); noProc.proc = null;
+  refreshMidTurn(noProc, [{ kind: 'block' }]);
+  const deltas = fakeConv();
+  refreshMidTurn(deltas, [{ kind: 'delta' }, { kind: 'tool', final: false }]);
+  await tick();
+  assert.deepStrictEqual([idle.requests, noProc.requests, deltas.requests], [[], [], []]);
+  assert.strictEqual(deltas.contextThrottle, undefined);
+});
+
+test('refreshMidTurn: posts the CLI numbers with the last known ollama state, no notice, no /api/ps read', async () => {
+  let hits = 0;
+  const server = http.createServer((req, res) => { hits++; res.end('{"models":[]}'); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  try {
+    const conv = fakeConv({ ollamaUrl: `http://127.0.0.1:${server.address().port}` });
+    refreshMidTurn(conv, [{ kind: 'toolResult' }]);
+    await tick(); await tick();
+    assert.strictEqual(hits, 0);
+    assert.deepStrictEqual(conv.requests, ['get_context_usage']);
+    assert.strictEqual(conv.posts.length, 1);
+    const p = conv.posts[0];
+    assert.strictEqual(p.type, 'context');
+    assert.strictEqual(p.used, 500);
+    assert.strictEqual(p.max, 8000); // the launch window, as with no cache
+    assert.deepStrictEqual(p.ollama, { loaded: true, until: 'x', permanent: false });
+    cancelMidTurn(conv);
+  } finally { server.close(); }
+});
+
+test('refreshMidTurn: a response that arrives after the turn ended is dropped', async () => {
+  const conv = fakeConv();
+  refreshMidTurn(conv, [{ kind: 'block' }]);
+  conv.busy = false;
+  await tick(); await tick();
+  assert.deepStrictEqual(conv.posts, []);
+});
+
+test('refreshContextMeter after a result still reads /api/ps, keeps the load state and announces the window', async () => {
+  const server = http.createServer((req, res) => {
+    res.end(JSON.stringify({ models: [{ name: 'm:latest', model: 'm:latest', context_length: 64000, expires_at: '0001-01-01T00:00:00Z' }] }));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  try {
+    const conv = fakeConv({ busy: false, ollamaUrl: `http://127.0.0.1:${server.address().port}` });
+    conv.lastReportedModel = 'm';
+    conv.lastOllamaLoad = null;
+    refreshContextMeter(conv);
+    for (let i = 0; i < 20 && conv.posts.length < 2; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.ok(conv.posts.some((m) => m.type === 'notice'), 'window notice after a result');
+    const ctx = conv.posts.find((m) => m.type === 'context');
+    assert.strictEqual(ctx.max, 64000);
+    assert.deepStrictEqual(conv.lastOllamaLoad, ctx.ollama);
+  } finally { server.close(); }
+});
