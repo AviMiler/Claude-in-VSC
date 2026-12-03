@@ -112,15 +112,14 @@ The user's three problems: (1) the context window is small (64,000; local qwen3.
 - **Open / to check first:** control requests are written to the CLI at once (`interrupt` already works mid-turn), but it is **not verified** that the CLI answers `get_context_usage` while a turn is running, or that it counts the partly written answer. Check with `dev/fake-claude.js` and then the real CLI (2.1.246) before building 6.2; 6.1 does not depend on it.
 - **Not part of this item:** the plan quota (5-hour / weekly) is not shown anywhere in the extension; showing it would be a separate idea and needs a check of what the CLI exposes.
 
-## 7. Compaction progress shown in the chat, like the CLI's terminal UI (requested 2026-12-03)
+## 7. Show the CLI's compaction progress in the chat (requested 2026-12-03)
 
-**Status:** 💡 requested by the user, not yet reviewed. GUI only (it shows what the CLI reports).
+**Status:** 💡 requested by the user, not yet reviewed. **Rule (user, 2026-12-03): display only what the CLI itself reports; the extension adds nothing of its own** (no own timer, no own percentage, no own before/after summary).
 
-**What the CLI's terminal shows during `/compact`** (user's screenshot, 2026-12-03): `Compacting conversation… (32s)`, a progress bar with a percentage (31%), and a tip line; the prompt stays visible below.
+**What the CLI's terminal shows during `/compact`** (user's screenshot): `Compacting conversation… (32s)`, a progress bar with a percentage (31%), and a tip line.
 
-**Today in the extension:** only the spinner word "מכווץ את ההקשר" while the CLI sends `system` / `status: compacting` (`webview/chat/app.js` `STATUS_VERBS`; `src/panels/event-translator.js:106`). No elapsed time, no progress bar, no percentage. The file chips are reset when compaction starts (`conversation.js:281`).
+**Today in the extension:** only the spinner word "מכווץ את ההקשר" while the CLI sends `system` / `status: compacting` (`webview/chat/app.js` `STATUS_VERBS`; `src/panels/event-translator.js:106`).
 
-- **7.1 Elapsed time:** show `מכווץ את ההקשר… (32s)` with a running counter, from the moment `status: compacting` arrives until it ends. Needs no new data from the CLI.
-- **7.2 Progress bar with a percentage:** only if the stream-json output carries a progress value. **Not verified**: not known whether `--output-format stream-json` sends any progress for compaction (the terminal UI may compute it internally). Check first by logging every event during a `/compact` and during an automatic compaction on CLI 2.1.246; if there is no progress value, a bar is not possible (an indeterminate bar is the fallback).
-- **7.3 Result of the compaction:** after it ends, show a short line (before/after size, taken from the next `get_context_usage`, which already runs after each result), so the user sees how much room came back.
-- **Related:** the gauge card only suggests typing `/compact` (display only, F-10); this idea does not change that. The CLI's own automatic compaction (autocompact) depends on the window it believes it has: see section 6 and the `CLAUDE_CODE_MAX_CONTEXT_TOKENS` mismatch found on 2026-12-03 (CLI assumed 1,000,000, Ollama's real window 64,000).
+- **Idea:** show in the chat the same information the CLI gives (the elapsed seconds and the progress percentage, and the progress bar built from it), exactly as reported, nothing computed by us.
+- **To check first (not verified):** whether `--output-format stream-json` carries any of it at all (elapsed time, progress value, tip). The terminal UI may compute it internally. Log every event during `/compact` and during an automatic compaction on CLI 2.1.246. **If the stream carries no such value, there is nothing to show and the idea is dropped** (no fallback of our own).
+- **Related:** when the CLI compacts on its own (autocompact) depends on the window it believes it has: see section 6 and the `CLAUDE_CODE_MAX_CONTEXT_TOKENS` mismatch found on 2026-12-03 (CLI assumed 1,000,000, Ollama's real window 64,000).
