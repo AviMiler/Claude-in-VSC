@@ -4,6 +4,9 @@ Newest first. Each entry: what changed + why. Dates are commit dates. "Verified"
 
 Older entries: CHANGELOG-archive.md.
 
+## 2026-12-07 (R-2: edit the proposal in the diff)
+- The block review's proposed side is editable (in-memory `claude-local-edit`, quiet save); "אשר את הגרסה שלי" sends the user's text through `updatedInput`. The model is not told of the change (CLI limit, `DEPENDENCIES.md` 22a). Unit-tested only; `DECISIONS.md` 2026-12-07.
+
 ## 2026-12-07 (context gauge refreshes when its card opens)
 - Opening the usage card (hover or click) asks for a fresh reading, at most once per 2 s: CLI + `/api/ps` between turns, CLI only during a turn; no loading indicator (FUTURE_FEATURES 6.1, user decisions). Unit-tested only. `DECISIONS.md` 2026-12-07.
 
