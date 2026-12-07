@@ -456,7 +456,8 @@ class Conversation {
   // Per-block approval of an Edit/Write request: the diff view with a comment thread per block,
   // editor-title accept-all / reject-all and cursor commands; CodeLens only with diffEditor.codeLens on
   // (block-review.js). The decision is sent automatically once every block is decided and goes back like
-  // a card answer; cancelling or closing the review tab by hand leaves the card open.
+  // a card answer; cancelling or closing the review tab by hand leaves the card open. The user may edit the
+  // proposed side and approve their own version (R-2): the answer then carries `edited`.
   async reviewBlocks(requestId) {
     const entry = this.pending.get(requestId);
     if (!entry || !this.services.blockReview) return;
@@ -464,13 +465,22 @@ class Conversation {
     const filePath = editorContext.toolFilePath(input);
     if (!filePath) return;
     await this.autosave((f) => editorContext.samePath(f, filePath));
-    let fileText = '';
+    const readDisk = () => {
+      try {
+        return fs.readFileSync(filePath, 'utf8');
+      } catch (err) {
+        if (err.code === 'ENOENT') return ''; // a new file
+        throw err;
+      }
+    };
+    let fileText;
     try {
-      fileText = fs.readFileSync(filePath, 'utf8');
-    } catch {
-      fileText = ''; // a new file
+      fileText = readDisk();
+    } catch (err) {
+      this.post({ type: 'notice', text: `אי אפשר לקרוא את הקובץ לסקירה (${err.code || err.message}). השתמשו בכרטיס.` });
+      return;
     }
-    const result = await this.services.blockReview.review({ key: requestId, tool, input, fileText, filePath });
+    const result = await this.services.blockReview.review({ key: requestId, tool, input, fileText, filePath, readDisk });
     if (!result) {
       if (this.pending.has(requestId) && !blocks.reviewTexts(tool, input, fileText)) {
         this.post({ type: 'notice', text: 'אי אפשר לסקור את השינוי הזה לפי בלוקים (הטקסט המקורי לא נמצא פעם אחת בקובץ). השתמשו בכרטיס.' });
@@ -478,10 +488,10 @@ class Conversation {
       return;
     }
     if (!this.pending.has(requestId)) return;
-    const { partial, ...answer } = result;
-    this.services.logger.info('permission', `block review ${requestId}: ${partial ? `${partial.kept}/${partial.total} blocks` : answer.behavior}`);
+    const { partial, edited, backToDisk, ...answer } = result;
+    this.services.logger.info('permission', `block review ${requestId}: ${edited ? 'edited' : backToDisk ? 'edited back to the file' : partial ? `${partial.kept}/${partial.total} blocks` : answer.behavior}`);
     this.answerPermission({ requestId, ...answer });
-    const done = answer.behavior === 'deny' ? '✕ כל הבלוקים נדחו' : partial ? `✓ אושרו ${partial.kept} מתוך ${partial.total} בלוקים` : '✓ אושר';
+    const done = backToDisk ? '✕ הגרסה שלך זהה לקובץ, לא נכתב דבר' : answer.behavior === 'deny' ? '✕ כל הבלוקים נדחו' : edited ? '✓ אושרה הגרסה שלך' : partial ? `✓ אושרו ${partial.kept} מתוך ${partial.total} בלוקים` : '✓ אושר';
     this.post({ type: 'permissionResolved', requestId, text: done, ok: answer.behavior !== 'deny' });
   }
 

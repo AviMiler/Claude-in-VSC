@@ -7,6 +7,7 @@ const assert = require('node:assert');
 const chips = require('../src/tagging/chips');
 const diagnostics = require('../src/tagging/diagnostics');
 const blocks = require('../src/diff/blocks');
+const { userVersionDecision } = require('../src/diff/user-edit');
 const { stopPrompt } = require('../src/loop/loop-jobs');
 const { buildBtwPrompt } = require('../src/cli/btw');
 const { CliProcess } = require('../src/cli/process');
@@ -32,6 +33,9 @@ test('model-bound builders produce no Hebrew for ASCII input', () => {
   const denied = blocks.decision('Edit', {}, { before: 'a' }, [{}], [false]);
   assert.strictEqual(denied.behavior, 'deny');
   noHebrew(denied.message, 'block review deny');
+  const undone = userVersionDecision({ tool: 'Write', input: { content: 'new' }, openedDisk: 'old', diskNow: 'old', proposal: 'new', userText: 'old' });
+  assert.strictEqual(undone.behavior, 'deny');
+  noHebrew(undone.message, 'block review: user edited back to the file content');
   noHebrew(stopPrompt('abcd1234'), '/loop stop');
   noHebrew(buildBtwPrompt([{ q: 'a', a: 'b' }], 'c'), '/btw prompt');
   const many = Array.from({ length: 25 }, (_, i) => ({ severity: i % 2 ? 'warning' : 'error', line: i + 1, column: 1, message: `m${i}`, source: 'ts', code: 1 }));

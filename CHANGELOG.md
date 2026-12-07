@@ -4,6 +4,9 @@ Newest first. Each entry: what changed + why. Dates are commit dates. "Verified"
 
 Older entries: CHANGELOG-archive.md.
 
+## 2026-12-07 (R-2: edit the proposal in the diff)
+- The block review's proposed side is editable (in-memory `claude-local-edit`, quiet save); "אשר את הגרסה שלי" sends the user's text through `updatedInput`. The model is not told of the change (CLI limit, `DEPENDENCIES.md` 22a). Unit-tested only; `DECISIONS.md` 2026-12-07.
+
 ## 2026-12-03 (context gauge refreshes during a turn)
 - While a turn runs the gauge asks the CLI after each assistant message and tool result (throttled 2.5 s, trailing call; no `/api/ps` read mid-turn; `context-meter.js`, `conversation.js`); user request. Verified: suite 435/435; unit-tested only, real-CLI growth inside a tool turn unverified (drop if not); 6.1 still open. `DECISIONS.md` 2026-12-03.
 

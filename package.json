@@ -305,6 +305,12 @@
         "icon": "$(close-all)"
       },
       {
+        "command": "claude-local.blockReview.acceptMine",
+        "title": "אשר את הגרסה שלי",
+        "category": "Claude Code Local",
+        "icon": "$(check)"
+      },
+      {
         "command": "claude-local.blockReview.cancel",
         "title": "ביטול סקירה (הכרטיס נשאר פתוח)",
         "category": "Claude Code Local"
@@ -375,17 +381,22 @@
         {
           "command": "claude-local.blockReview.acceptAll",
           "group": "navigation",
-          "when": "claude-local:blockReviewActive && resourceScheme == claude-local-diff"
+          "when": "claude-local:blockReviewActive && !claude-local:blockReviewEdited && (resourceScheme == claude-local-diff || resourceScheme == claude-local-edit)"
+        },
+        {
+          "command": "claude-local.blockReview.acceptMine",
+          "group": "navigation",
+          "when": "claude-local:blockReviewActive && claude-local:blockReviewEdited && (resourceScheme == claude-local-diff || resourceScheme == claude-local-edit)"
         },
         {
           "command": "claude-local.blockReview.rejectAll",
           "group": "navigation",
-          "when": "claude-local:blockReviewActive && resourceScheme == claude-local-diff"
+          "when": "claude-local:blockReviewActive && (resourceScheme == claude-local-diff || resourceScheme == claude-local-edit)"
         },
         {
           "command": "claude-local.blockReview.cancel",
           "group": "1_blockReview",
-          "when": "claude-local:blockReviewActive && resourceScheme == claude-local-diff"
+          "when": "claude-local:blockReviewActive && (resourceScheme == claude-local-diff || resourceScheme == claude-local-edit)"
         }
       ],
       "comments/commentThread/title": [
@@ -412,6 +423,10 @@
         {
           "command": "claude-local.blockReview.acceptAll",
           "when": "claude-local:blockReviewActive"
+        },
+        {
+          "command": "claude-local.blockReview.acceptMine",
+          "when": "claude-local:blockReviewActive && claude-local:blockReviewEdited"
         },
         {
           "command": "claude-local.blockReview.rejectAll",
