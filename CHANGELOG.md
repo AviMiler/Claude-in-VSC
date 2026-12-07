@@ -4,6 +4,9 @@ Newest first. Each entry: what changed + why. Dates are commit dates. "Verified"
 
 Older entries: CHANGELOG-archive.md.
 
+## 2026-12-07 (docs: R-4 / M-4 / X-3 probe results)
+- Recorded the CLI 2.1.246 probe (`DEPENDENCIES.md` row 47): X-3 has `--worktree`; M-4 output styles exist but do not shrink the system prompt; R-4 live output is not sent (waits for an upgrade). `PLAN.md` section 11 and `AGENT_CONTEXT.md` updated.
+
 ## 2026-12-07 (R-2: edit the proposal in the diff)
 - The block review's proposed side is editable (in-memory `claude-local-edit`, quiet save); "אשר את הגרסה שלי" sends the user's text through `updatedInput`. The model is not told of the change (CLI limit, `DEPENDENCIES.md` 22a). Unit-tested only; `DECISIONS.md` 2026-12-07.
 

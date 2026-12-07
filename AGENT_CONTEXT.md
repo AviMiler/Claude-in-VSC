@@ -41,7 +41,7 @@ Pick model and effort per task/subagent by real difficulty: trivial edits → Ha
 - User runs real-VS-Code checks: R-1, R-2 (`spec.md` "Verification status"; also the R-1 CRLF `reviewTexts` bug), window per model, L-1 (`dev/must-check.txt` 7.6.2) and M-3 (6.4).
 - Real-CLI check of the gauge during a turn: a tool-using turn ("read three files and summarise") must step the gauge up between tool uses, else drop 6.2 (`FUTURE_FEATURES.md` section 6); 6.1: opening the card must refresh it (and the load line between turns).
 - Everything is unverified in real VS Code and the real CLI; open checks in `dev/open-checks.txt`.
-- Build queue (user, 2026-11-24, `PLAN.md` section 11 "Review under the GUI-only rule"): built so far: P-3, Q-1, Q-5..Q-9, R-2; R-4, M-4, X-3 only after a CLI 2.1.246 check; M-6, X-4, Q-4 wait for a CLI upgrade; 4.1g is a check file only; infrastructure A-1, A-2. Rejected: P-1 (`/btw` stays a separate process), P-2/4.3g. Already-built extension features stay.
+- Build queue (user, 2026-11-24, `PLAN.md` section 11 "Review under the GUI-only rule"): built so far: P-3, Q-1, Q-5..Q-9, R-2; checked 2026-12-07 (`DEPENDENCIES.md` 47): X-3 supported (`--worktree`), M-4 styles save no context (picker only, undecided), R-4 not supported; R-4, M-6, X-4, Q-4 wait for a CLI upgrade; 4.1g is a check file only; infrastructure A-1, A-2. Rejected: P-1 (`/btw` stays a separate process), P-2/4.3g. Already-built extension features stay.
 - M-1 same-turn hook upgrade is rejected (GUI-only rule); CLI upgrade: no (stay on 2.1.246).
 
 ## How to work here
