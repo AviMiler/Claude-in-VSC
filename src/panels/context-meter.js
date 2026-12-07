@@ -10,6 +10,7 @@
 // own maxTokens. One /api/ps answer feeds both the window and the load state.
 // During a turn the gauge is refreshed after each completed assistant message / tool result, throttled
 // (FUTURE_FEATURES.md 6.2); those refreshes never read /api/ps.
+// Opening the usage card also refreshes it, throttled (FUTURE_FEATURES.md 6.1): CLI + /api/ps when idle, CLI only mid-turn.
 const { pickLaunchWindow } = require('../models/launch');
 const { resolveOllamaUrl, readOllama, cachedWindow, ollamaModelName } = require('../models/ollama');
 const { readCliSettingsEnv } = require('../models/gateway');
@@ -199,9 +200,34 @@ function refreshMidTurn(conversation, events) {
   conversation.contextThrottle.trigger();
 }
 
-// Drops a pending mid-turn refresh (turn ended, process replaced or killed).
+// Drops a pending mid-turn or on-open refresh (turn ended, process replaced or killed; a result refresh follows a turn end).
 function cancelMidTurn(conversation) {
   if (conversation.contextThrottle) conversation.contextThrottle.cancel();
+  if (conversation.openThrottle) conversation.openThrottle.cancel();
+}
+
+const OPEN_INTERVAL_MS = 2000;
+
+// Pure: how an on-open refresh runs now: null (no process), 'midTurn' (busy: CLI only) or 'full' (CLI + /api/ps).
+function refreshMode(conversation) {
+  if (!conversation.proc) return null;
+  return conversation.busy ? 'midTurn' : 'full';
+}
+
+// The usage card was opened in the webview: refresh the gauge, at most once per OPEN_INTERVAL_MS (one trailing
+// call). The mode is decided when the refresh runs. Its own throttle, separate from the mid-turn one.
+function refreshOnOpen(conversation, { makeThrottle = createThrottle } = {}) {
+  if (!conversation.openThrottle) {
+    conversation.openThrottle = makeThrottle({
+      intervalMs: OPEN_INTERVAL_MS,
+      run: () => {
+        const mode = refreshMode(conversation);
+        if (mode === 'midTurn') refreshContextMeter(conversation, { midTurn: true });
+        else if (mode === 'full') refreshContextMeter(conversation);
+      },
+    });
+  }
+  conversation.openThrottle.trigger();
 }
 
 // Asks the CLI, reads /api/ps once, then posts { type: 'context', used, max, source, ...detail, ollama }
@@ -246,5 +272,5 @@ function refreshContextMeter(conversation, { midTurn = false } = {}) {
 module.exports = {
   parseContextUsage, gaugeWindow, windowNotice, contextDetail, describeUsage,
   needsWindowRead, readWindow, launchWindowFor, announceWindow, refreshContextMeter,
-  isMidTurnEvent, createThrottle, refreshMidTurn, cancelMidTurn,
+  isMidTurnEvent, createThrottle, refreshMidTurn, cancelMidTurn, refreshMode, refreshOnOpen, OPEN_INTERVAL_MS,
 };

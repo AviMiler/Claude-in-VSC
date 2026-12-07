@@ -449,3 +449,63 @@ test('refreshContextMeter after a result still reads /api/ps, keeps the load sta
     assert.deepStrictEqual(conv.lastOllamaLoad, ctx.ollama);
   } finally { server.close(); }
 });
+
+// --- refresh on open (FUTURE_FEATURES.md 6.1) ----------------------------------------------
+const { refreshMode, refreshOnOpen } = require('../src/panels/context-meter');
+
+test('refreshMode: null without a process, midTurn while busy, else full', () => {
+  assert.strictEqual(refreshMode({ proc: null, busy: true }), null);
+  assert.strictEqual(refreshMode({ proc: {}, busy: true }), 'midTurn');
+  assert.strictEqual(refreshMode({ proc: {}, busy: false }), 'full');
+});
+
+test('refreshOnOpen: idle reads /api/ps (full), busy does not (midTurn)', async () => {
+  let hits = 0;
+  const server = http.createServer((req, res) => { hits++; res.end('{"models":[]}'); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  try {
+    const url = `http://127.0.0.1:${server.address().port}`;
+    const busy = fakeConv({ busy: true, ollamaUrl: url });
+    refreshOnOpen(busy);
+    await tick(); await tick();
+    assert.strictEqual(hits, 0);
+    assert.deepStrictEqual(busy.requests, ['get_context_usage']);
+    const idle = fakeConv({ busy: false, ollamaUrl: url });
+    refreshOnOpen(idle);
+    for (let i = 0; i < 20 && hits === 0; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.strictEqual(hits, 1);
+    assert.deepStrictEqual(idle.requests, ['get_context_usage']);
+    cancelMidTurn(busy); cancelMidTurn(idle);
+  } finally { server.close(); }
+});
+
+test('refreshOnOpen: two opens within 2 s give one refresh now and one trailing; no process gives none', async () => {
+  const c = fakeClock();
+  const makeThrottle = (o) => createThrottle({ ...o, now: c.now, setTimer: c.setTimer, clearTimer: c.clearTimer });
+  const conv = fakeConv({ busy: false });
+  refreshOnOpen(conv, { makeThrottle });
+  refreshOnOpen(conv, { makeThrottle });
+  refreshOnOpen(conv, { makeThrottle });
+  await tick();
+  assert.strictEqual(conv.requests.length, 1);
+  c.advance(2000);
+  await tick();
+  assert.strictEqual(conv.requests.length, 2);
+  assert.strictEqual(conv.contextThrottle, undefined); // separate from the mid-turn throttle
+  const none = fakeConv({ busy: false }); none.proc = null;
+  refreshOnOpen(none, { makeThrottle });
+  await tick();
+  assert.deepStrictEqual(none.requests, []);
+});
+
+test('cancelMidTurn drops a pending open refresh', async () => {
+  const c = fakeClock();
+  const makeThrottle = (o) => createThrottle({ ...o, now: c.now, setTimer: c.setTimer, clearTimer: c.clearTimer });
+  const conv = fakeConv({ busy: false });
+  refreshOnOpen(conv, { makeThrottle });
+  refreshOnOpen(conv, { makeThrottle });
+  cancelMidTurn(conv);
+  c.advance(5000);
+  await tick();
+  assert.strictEqual(conv.requests.length, 1);
+});
