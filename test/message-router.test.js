@@ -34,3 +34,10 @@ test('a synchronously throwing handler is logged too', () => {
   routeMessage(c, { type: 'interrupt' });
   assert.match(c.warns[0], /interrupt failed: sync/);
 });
+
+test('refreshContext routes to the on-open gauge refresh (no process: nothing, no warning)', () => {
+  const c = fakeConversation({ proc: null });
+  routeMessage(c, { type: 'refreshContext' });
+  assert.deepStrictEqual(c.warns, []);
+  assert.ok(c.openThrottle, 'the open throttle is created on the conversation');
+});

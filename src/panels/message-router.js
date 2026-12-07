@@ -4,6 +4,7 @@
 
 const { handleMcp } = require('../mcp/mcp-handler');
 const { openSettings } = require('./settings-actions');
+const { refreshOnOpen } = require('./context-meter');
 const { WEBVIEW_TAGS } = require('../util/log-tags');
 
 const ROUTES = {
@@ -31,6 +32,7 @@ const ROUTES = {
   openTerminal: (c) => c.openTerminal(),
   openLink: (c, m) => c.openLink(String(m.url)),
   mcp: (c, m) => handleMcp(c, m),
+  refreshContext: (c) => refreshOnOpen(c),
   openSettings: (_c, m) => openSettings(String(m.target)),
   // Webview events worth a log line (counts and names only, never message text).
   log: (c, m) => WEBVIEW_TAGS.includes(m.tag) && c.services.logger.info(m.tag, `ui: ${String(m.text).slice(0, 200)}`),

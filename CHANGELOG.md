@@ -4,6 +4,9 @@ Newest first. Each entry: what changed + why. Dates are commit dates. "Verified"
 
 Older entries: CHANGELOG-archive.md.
 
+## 2026-12-07 (context gauge refreshes when its card opens)
+- Opening the usage card (hover or click) asks for a fresh reading, at most once per 2 s: CLI + `/api/ps` between turns, CLI only during a turn; no loading indicator (FUTURE_FEATURES 6.1, user decisions). Unit-tested only. `DECISIONS.md` 2026-12-07.
+
 ## 2026-12-03 (context gauge refreshes during a turn)
 - While a turn runs the gauge asks the CLI after each assistant message and tool result (throttled 2.5 s, trailing call; no `/api/ps` read mid-turn; `context-meter.js`, `conversation.js`); user request. Verified: suite 435/435; unit-tested only, real-CLI growth inside a tool turn unverified (drop if not); 6.1 still open. `DECISIONS.md` 2026-12-03.
 

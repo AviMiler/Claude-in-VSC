@@ -5,6 +5,7 @@
 // "Context" panel; numbers and rows come from CL.usageLogic. Next to the ring a small text shows
 // whether the model is loaded in Ollama (L-1: "טעון עד 10:05" / "לא טעון"), and the same line is
 // in the card's footer; it is hidden when the host sent no load state.
+// Opening the card asks the host for a fresh reading (refreshContext, FUTURE_FEATURES 6.1).
 (function () {
   const { el, onOutsideClick } = CL;
   const L = CL.usageLogic;
@@ -119,6 +120,8 @@
     place();
     btn.setAttribute('aria-expanded', 'true');
     cleanup = onOutsideClick(card, btn, close);
+    // The card shows the last numbers now; the host's fresh 'context' message re-renders it (set).
+    CL.post({ type: 'refreshContext' });
   }
 
   function close() {
