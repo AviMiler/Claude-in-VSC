@@ -35,6 +35,7 @@ One line per file; hand-maintained (no `graphify-out/graph.json`): update when f
 - `resolve-path.js` — resolves a relative navigation/tool path against the workspace folders, then the cwd (for the open button and nav card rows).
 - `mentions.js` — file/folder listing (`git ls-files` or walk) and ranking for `@` completion (pure apart from `git`).
 - `editor-context.js` — the editor tracker and autosave helpers (package F); the chips and `withContext` moved to `src/tagging/` (package K); re-exports `linesMention` for Alt+K. (`work-file.js`, the source button, was deleted by package K.)
+- `output-style.js` — M-4 `/output-style`: `parseStyles`, `styleLabel`, `menuDescription`, `currentStyle`, `postStyleInfo`, `applyStyle` (restart with `outputStyle` in `--settings` + `--resume`), `runOutputStyle` (QuickPick). Test: `test/output-style.test.js`.
 - `plan-doc.js` — read-only virtual Markdown document for the plan (`claude-local-plan:` scheme).
 - `event-translator.js` — CLI stream lines to UI events (pure).
 - `webview-html.js` — builds the webview HTML with CSP, nonce and resource URIs.
@@ -72,7 +73,7 @@ One line per file; hand-maintained (no `graphify-out/graph.json`): update when f
 - `gateway.js` — `resolveGatewayUrl`, `fetchModels` (`/v1/models` + `/v1/model/info`, 5 s, in memory).
 - `ollama.js` — `resolveOllamaUrl` (`claudeLocal.ollamaUrl`; empty or `off` = no read), `windowFromPs`, `fetchPs`, `loadState`, `readOllama`, `ollamaModelName` and the in-memory window cache (key = Ollama base + normalized model); `GET /api/ps`, 2 s, in memory; approved by the user, `DECISIONS.md` 2026-11-08.
 - `filter.js` (pure) — hides `output_config.format` models and `modelDenylist`; `isNoToolsError`.
-- `launch.js` (pure) — `launchSettings`: the `--settings` env (model aliases for a picked model; the window + `CLAUDE_CODE_DISABLE_1M_CONTEXT`); `contextWindow`. `FALLBACK_WINDOW` 64000, `explicitWindowFromInspect`, `pickLaunchWindow` (explicit|cached|fallback); `launchSettings({model, window})` always sets the window + `CLAUDE_CODE_DISABLE_1M_CONTEXT`.
+- `launch.js` (pure) — `launchSettings`: the `--settings` env (model aliases for a picked model; the window + `CLAUDE_CODE_DISABLE_1M_CONTEXT`); `contextWindow`. `FALLBACK_WINDOW` 64000, `explicitWindowFromInspect`, `pickLaunchWindow` (explicit|cached|fallback); `launchSettings({model, window, outputStyle})` (M-4: top-level `outputStyle` only when a non-empty string) always sets the window + `CLAUDE_CODE_DISABLE_1M_CONTEXT`.
 ## src/background/ — background task map
 - `task-map.js` — pure map from `task_started` / `background_tasks_changed` / `task_updated` / `task_notification`. Test: `test/task-map.test.js`. UI: `webview/chat/tasks-bar.js` (`#bg-tasks` bar with stop).
 

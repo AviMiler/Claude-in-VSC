@@ -14,7 +14,7 @@
 const { isInjectedText } = require('../cli/content');
 
 const THREAD_TYPES = new Set(['planReady', 'selfTurn', 'errorCard']);
-const SNAPSHOT_TYPES = new Set(['mode', 'model', 'models', 'context', 'commands', 'backgroundTasks', 'claudeTasks', 'loopJobs', 'changesCard']);
+const SNAPSHOT_TYPES = new Set(['mode', 'model', 'models', 'outputStyle', 'context', 'commands', 'backgroundTasks', 'claudeTasks', 'loopJobs', 'changesCard']);
 
 // The cap. Past either limit the oldest finished items go, down to TRIM_TARGET of the limit (so
 // the O(n) trim runs once per many additions, not on every one).

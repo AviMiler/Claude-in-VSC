@@ -22,6 +22,7 @@ const blocks = require('../diff/blocks');
 const { translateTranscript } = require('../history/transcript-events');
 const { buildErrorCard } = require('./error-card');
 const { launchSettings } = require('../models/launch');
+const outputStyle = require('./output-style');
 const { isNoVisionError } = require('../models/filter');
 const { ModelSwitcher } = require('./model-switch');
 const {
@@ -83,6 +84,7 @@ class Conversation {
     const startSettings = (services && services.settings && services.settings.get()) || {};
     this.permissionMode = initialPermissionMode(startSettings.defaultPermissionMode, startSettings.allowDangerouslySkipPermissions);
     this.model = 'default';
+    this.outputStyle = null; // the output style chosen for this conversation; null = the CLI decides (not stored anywhere)
     this.launch = null; // the context window the running CLI was started with: { window, source, real }
     this.lastReportedModel = ''; // the model name the CLI last reported (names the default model for /api/ps)
     this.windowNoticed = new Set(); // "window differs" notices already shown for this process
@@ -232,7 +234,7 @@ class Conversation {
     this.launch = launchWindowFor(this);
     this.windowNoticed = new Set();
     cancelMidTurn(this);
-    const settings = launchSettings({ model: this.model, window: this.launch.window });
+    const settings = launchSettings({ model: this.model, window: this.launch.window, outputStyle: this.outputStyle });
     const args = buildArgs({
       permissionMode: this.permissionMode,
       resume,
@@ -307,6 +309,9 @@ class Conversation {
       (info) => {
         if (proc !== this.proc) return;
         this.initInfo = info;
+        // After the user chose a style, what the CLI reports is the truth (it may have fallen back).
+        // Before any choice it stays null: nothing is passed and the CLI decides.
+        if (this.outputStyle && typeof info.output_style === 'string' && info.output_style) this.outputStyle = info.output_style;
         this.postInitInfo(info);
         // `auto` is not a launch flag value we rely on; re-apply it with the verified control request.
         if (this.permissionMode === 'auto') this.setMode('auto');
@@ -325,6 +330,12 @@ class Conversation {
   postInitInfo(info) {
     this.post({ type: 'commands', commands: info.commands || [] });
     this.models.postList();
+    outputStyle.postStyleInfo(this, info);
+  }
+
+  // `/output-style [name]`: pick the output style; switching restarts the CLI (src/panels/output-style.js).
+  outputStyleCommand(arg) {
+    return outputStyle.runOutputStyle(this, arg);
   }
 
   // A turn's result; when the user pressed stop it is shown as "stopped", not as an error.

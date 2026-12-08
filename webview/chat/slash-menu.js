@@ -20,11 +20,21 @@
     { name: 'claudemd', description: 'פתיחת CLAUDE.md של הפרויקט, או יצירתו (פקודה של התוסף)' },
     { name: 'find', description: 'חיפוש בשיחה הפתוחה, כמו Ctrl+F (פקודה של התוסף)' },
     { name: 'diff', description: 'השינויים שClaude עשה בשיחה (פקודה של התוסף)' },
+    { name: 'output-style', description: 'סגנון התשובות (פקודה של התוסף)', argumentHint: '[שם]' },
   ].map((c) => ({ ...c, group: 'local', local: true }));
+
+  // The first word of every local name: a local command is never terminal-only (composer.js send()).
+  const localNames = () => LOCAL.map((l) => l.name.split(' ')[0]);
 
   function retag(list) {
     const cli = CL.prompt.classify(list, meta).filter((c) => !LOCAL.some((l) => l.name === c.name));
     commands = LOCAL.concat(cli);
+  }
+
+  // The "/output-style" entry shows the style the CLI reports (text built by the host).
+  function setOutputStyle(description) {
+    const entry = LOCAL.find((l) => l.name === 'output-style');
+    if (description) entry.description = description;
   }
 
   function setCommands(list) {
@@ -108,5 +118,5 @@
     return false;
   }
 
-  CL.slashMenu = { setCommands, setMeta, getMeta, update, close, onKey, isOpen };
+  CL.slashMenu = { setCommands, setMeta, getMeta, setOutputStyle, localNames, update, close, onKey, isOpen };
 })();
