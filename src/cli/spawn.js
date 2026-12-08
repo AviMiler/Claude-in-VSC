@@ -25,11 +25,32 @@ function quoteForCmd(arg) {
   return arg === '' || /[\s"&|<>^()]/.test(arg) ? `"${arg.replace(/"/g, '""')}"` : arg;
 }
 
-function spawnCli(claudePath, args, { cwd, env = process.env } = {}) {
+// Pure: the exact call as it is run, for the log: the resolved executable, every argument (quoted
+// when it has spaces or quotes), the working directory, and whether cmd.exe wraps it. The value
+// after `-e` (`mcp add -e KEY=VALUE`), any Bearer token, and JSON string values whose key names a
+// secret (`--settings` may carry env such as ANTHROPIC_AUTH_TOKEN) are masked; the environment is never shown.
+function describeCall(exe, args, cwd, viaCmd = false) {
+  const shown = args.map((raw, i) => {
+    let a = String(raw);
+    if (i > 0 && args[i - 1] === '-e') {
+      const eq = a.indexOf('=');
+      a = eq > 0 ? `${a.slice(0, eq)}=***` : '***';
+    }
+    a = a.replace(/(Bearer\s+)[^\s"']+/gi, '$1***')
+      .replace(/("[A-Za-z0-9_]*(?:TOKEN|KEY|SECRET|PASSWORD|AUTH)[A-Za-z0-9_]*"\s*:\s*)"[^"]*"/gi, '$1"***"');
+    return /[\s"]/.test(a) || a === '' ? `"${a.replace(/"/g, '\\"')}"` : a;
+  });
+  return `${[exe, ...shown].join(' ')} (cwd ${cwd || process.cwd()}${viaCmd ? ', via cmd.exe' : ''})`;
+}
+
+// log(text) is optional; it receives the exact call (describeCall) just before the process starts.
+function spawnCli(claudePath, args, { cwd, env = process.env, log } = {}) {
   const exe = resolveExecutable(claudePath, env);
   const childEnv = { ...env, CLAUDE_CODE_ENTRYPOINT: ENTRYPOINT };
   const options = { cwd, env: childEnv, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true };
-  if (process.platform === 'win32' && /\.(cmd|bat)$/i.test(exe)) {
+  const viaCmd = process.platform === 'win32' && /\.(cmd|bat)$/i.test(exe);
+  if (log) log(`call ${describeCall(exe, args, cwd, viaCmd)}`);
+  if (viaCmd) {
     const line = [exe, ...args].map(quoteForCmd).join(' ');
     return spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `"${line}"`], {
       ...options,
@@ -39,4 +60,4 @@ function spawnCli(claudePath, args, { cwd, env = process.env } = {}) {
   return spawn(exe, args, options);
 }
 
-module.exports = { spawnCli, resolveExecutable, ENTRYPOINT };
+module.exports = { spawnCli, resolveExecutable, describeCall, ENTRYPOINT };

@@ -37,6 +37,7 @@ Pick model and effort per task/subagent by real difficulty: trivial edits → Ha
 - 2026-11-24 P-3: "לרקע" button on a running Bash tool (`background_tasks {tool_use_id}`); suite 424/424, unit-tested only; real CLI answer unverified.
 
 ## Next steps (detail: `PLAN.md`, `spec.md` "Verification status", `dev/must-check.txt`)
+- **Secret leak in the log (found 2026-12-09, not fixed):** `conversation.js` logs `--settings env` as JSON, and `redact` (`src/util/log-buffer.js`) does not mask `"ANTHROPIC_AUTH_TOKEN":"…"` inside JSON, so a token set in `environmentVariables` reaches the log in clear. The new spawn call line masks it itself (`describeCall`).
 - User runs real-VS-Code checks: R-1, R-2 (`spec.md` "Verification status"; also the R-1 CRLF `reviewTexts` bug), window per model, L-1 (`dev/must-check.txt` 7.6.2) and M-3 (6.4).
 - Real-CLI check of the gauge during a turn: a tool-using turn ("read three files and summarise") must step the gauge up between tool uses, else drop 6.2 (`FUTURE_FEATURES.md` section 6); 6.1: opening the card must refresh it (and the load line between turns).
 - Real-CLI check of M-4: `outputStyle` from `--settings` is honoured and a resumed conversation answers in the new style (`dev/open-checks.txt`).

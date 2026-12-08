@@ -68,7 +68,7 @@ class CliProcess extends EventEmitter {
   }
 
   spawnChild(claudePath, args, opts) {
-    this.child = spawnCli(claudePath, args, opts);
+    this.child = spawnCli(claudePath, args, { ...opts, log: (t) => this.log(t, 'spawn') });
     this.child.on('error', (err) => this.finish({ code: null, error: err }));
     this.child.on('exit', (code, signal) => this.finish({ code, signal }));
     this.child.stdin.on('error', () => {});

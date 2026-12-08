@@ -112,3 +112,44 @@ test('env passed to CliProcess reaches the child', async () => {
   await waitFor(proc, msgs, (m) => m.length > 0);
   assert.strictEqual(msgs[0].v, 'hello|claude-local-vscode');
 });
+
+const { describeCall } = require('../src/cli/spawn');
+
+test('describeCall shows the exact call, quoting arguments with spaces or quotes', () => {
+  const line = describeCall('C:/Claude Code/claude-bin.exe', ['-p', '--settings', '{"model":"q"}', 'a b', ''], 'C:/work dir');
+  assert.strictEqual(line, 'C:/Claude Code/claude-bin.exe -p --settings "{\\"model\\":\\"q\\"}" "a b" "" (cwd C:/work dir)');
+  assert.match(describeCall('x.cmd', [], 'd', true), /\(cwd d, via cmd\.exe\)$/);
+});
+
+test('describeCall masks the value after -e and Bearer tokens', () => {
+  const line = describeCall('claude', ['mcp', 'add', '-e', 'API_KEY=abc123', '-e', 'novalue',
+    '--mcp-config', '{"headers":{"Authorization":"Bearer s3cr3t-token-value"}}'], 'd');
+  assert.ok(!line.includes('abc123'));
+  assert.ok(!line.includes('s3cr3t'));
+  assert.ok(line.includes('API_KEY=***'));
+  assert.ok(line.includes(' -e *** '));
+  assert.ok(line.includes('Authorization\\":\\"***'));
+  assert.ok(describeCall('c', ['--header', 'Bearer abcdefgh123'], 'd').includes('"Bearer ***"'));
+});
+
+test('describeCall masks secret values inside the --settings JSON', () => {
+  const settings = JSON.stringify({ model: 'qwen', env: { ANTHROPIC_AUTH_TOKEN: 'tok-secret-1', ANTHROPIC_BASE_URL: 'http://gw' } });
+  const line = describeCall('claude', ['--settings', settings], 'd');
+  assert.ok(!line.includes('tok-secret-1'));
+  assert.ok(line.includes('ANTHROPIC_AUTH_TOKEN\\":\\"***'));
+  assert.ok(line.includes('http://gw') && line.includes('qwen'));
+});
+
+test('CliProcess logs the exact call under the spawn tag before the child starts', async () => {
+  const lines = [];
+  const proc = new CliProcess({
+    claudePath: process.execPath, args: [FAKE, ...buildArgs({})], cwd: process.cwd(),
+    log: (text, tag) => lines.push({ text, tag }), navTools: null,
+  });
+  await proc.request('initialize');
+  const call = lines.find((l) => l.tag === 'spawn' && l.text.startsWith('call '));
+  assert.ok(call, 'a spawn call line is logged');
+  assert.ok(call.text.includes(process.execPath) && call.text.includes('fake-claude.js'));
+  assert.ok(call.text.includes(`(cwd ${process.cwd()}`));
+  proc.kill();
+});
