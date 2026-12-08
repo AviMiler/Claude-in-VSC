@@ -23,6 +23,7 @@ const ROUTES = {
   planCommand: (c, m) => c.planCommand(m.open === true),
   openClaudeMd: (c) => c.openClaudeMd(),
   diffCommand: (c) => c.diffCommand(),
+  outputStyleCommand: (c, m) => c.outputStyleCommand(String(m.name || '')),
   openChangeDiff: (c, m) => c.openChangeDiff(String(m.path || '')),
   btwOpen: (c, m) => c.services.btwPanel.open(c.btwRunOptions(), String(m.question || '')),
   rewindMenu: (c) => c.rewindMenu(),

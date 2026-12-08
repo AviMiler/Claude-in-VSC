@@ -50,14 +50,18 @@ function pickLaunchWindow({ explicit = null, real = null } = {}) {
 // The settings object for `--settings`. The window is always set: the CLI must not assume 1M, its
 // default model resolves to "<model>[1m]" (CHANGELOG F-9), which wins over
 // CLAUDE_CODE_MAX_CONTEXT_TOKENS unless CLAUDE_CODE_DISABLE_1M_CONTEXT is set.
-function launchSettings({ model, window = FALLBACK_WINDOW } = {}) {
+// outputStyle: the conversation's chosen output style; only a non-empty string is passed ('default' too:
+// it overrides the project's setting), null/undefined leaves the choice to the CLI.
+function launchSettings({ model, window = FALLBACK_WINDOW, outputStyle } = {}) {
   const env = {};
   if (model && model !== DEFAULT_MODEL) {
     for (const name of MODEL_VARS) env[name] = model;
   }
   env[WINDOW_VAR] = String(window);
   env.CLAUDE_CODE_DISABLE_1M_CONTEXT = '1';
-  return { env };
+  const settings = { env };
+  if (typeof outputStyle === 'string' && outputStyle.trim()) settings.outputStyle = outputStyle;
+  return settings;
 }
 
 module.exports = {

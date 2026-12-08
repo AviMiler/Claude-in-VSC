@@ -100,6 +100,7 @@
       CL.display.apply(m.settings.display);
     },
     commands: (m) => CL.slashMenu.setCommands(m.commands),
+    outputStyle: (m) => CL.slashMenu.setOutputStyle(m.description),
     models: (m) => CL.composer.setModels(m.models, m.current),
     mode: (m) => CL.composer.setMode(m.value),
     model: (m) => CL.composer.setModel(m.value),

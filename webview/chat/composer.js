@@ -203,7 +203,7 @@
       if (!attached.length) return;
       text = '';
     }
-    if (CL.prompt.isTerminalOnly(text, CL.slashMenu.getMeta())) return showTerminalCard(text);
+    if (CL.prompt.isTerminalOnly(text, CL.slashMenu.getMeta(), CL.slashMenu.localNames())) return showTerminalCard(text);
     CL.slashMenu.close();
     history.add(text);
     // /plan and /plan open are the extension's own commands: never sent to the model.
@@ -228,6 +228,11 @@
     }
     if (/^\/focus\s*$/i.test(text.trim())) {
       CL.display.toggleFocus();
+      return clearInput();
+    }
+    const style = /^\/output-style(?:\s+([\s\S]*))?$/i.exec(text.trim());
+    if (style) {
+      post({ type: 'outputStyleCommand', name: (style[1] || '').trim() });
       return clearInput();
     }
     if (/^\/diff\s*$/i.test(text.trim())) {

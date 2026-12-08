@@ -40,9 +40,11 @@
     return m ? m[1] : null;
   }
 
-  function isTerminalOnly(text, meta = {}) {
+  // localNames: the extension's own command names; they are handled by the extension, so never terminal-only.
+  function isTerminalOnly(text, meta = {}, localNames = []) {
     const name = commandName(text);
     if (!name) return false;
+    if (localNames.some((n) => String(n).toLowerCase() === name.toLowerCase())) return false;
     const list = meta.terminalOnly || DEFAULT_TERMINAL_ONLY;
     return list.some((n) => String(n).toLowerCase() === name.toLowerCase());
   }

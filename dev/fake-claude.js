@@ -260,8 +260,18 @@ function onControlRequest(msg) {
   const { subtype } = msg.request;
   const reply = (response) => out({ type: 'control_response', response: { subtype: 'success', request_id: msg.request_id, response } });
   if (subtype === 'initialize') {
-    reply({ commands: COMMANDS, models: MODELS, agents: [], output_style: 'default', available_output_styles: ['default'], account: {}, pid: process.pid });
-    out({ type: 'system', subtype: 'init', session_id: SESSION, model: MODEL, permissionMode: mode, cwd: process.cwd(), tools: ['Bash'],
+    let style = 'default';
+    let passedStyle = null; // what --settings carried, echoed in system/init for tests
+    try {
+      const flagStyle = JSON.parse(argValue('--settings') || '{}').outputStyle;
+      if (typeof flagStyle === 'string' && flagStyle) style = passedStyle = flagStyle;
+      if (process.env.FAKE_CLAUDE_OUTPUT_STYLE) style = process.env.FAKE_CLAUDE_OUTPUT_STYLE; // simulates a CLI fallback
+    } catch { /* invalid --settings already exited at start */ }
+    reply({
+      commands: COMMANDS, models: MODELS, agents: [], output_style: style, account: {}, pid: process.pid,
+      available_output_styles: ['default', 'Concise', { name: 'Learning', description: 'Learn by doing, with TODO(human) hints' }],
+    });
+    out({ type: 'system', subtype: 'init', session_id: SESSION, model: MODEL, permissionMode: mode, cwd: process.cwd(), tools: ['Bash'], fake_settings_output_style: passedStyle,
       fake_default_models: ['DEFAULT_OPUS', 'DEFAULT_SONNET', 'DEFAULT_HAIKU', 'SMALL_FAST'].map((n) => ENV[`ANTHROPIC_${n}_MODEL`] || null) });
   } else if (subtype === 'interrupt') {
     interrupted = true;

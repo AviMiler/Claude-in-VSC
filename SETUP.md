@@ -77,6 +77,7 @@ C:\Users\206861775\AppData\Local\Programs\ClaudeCode\claude-bin.exe
 - **בחירת מודל:** בלי העטיפה, המודל נקבע מ-`settings.json` (כרגע `qwen3.8:27b`). בהרצה ישירה: `claude-bin.exe --model <id>`, כשהמזהים מגיעים מ-`GET http://172.27.5.5:11436/v1/models`. בורר המודל בתוסף שולף את הרשימה בעצמו ומחליף מודל בהפעלה מחדש של התהליך עם `--model`, כל משתני המודל (`ANTHROPIC_DEFAULT_*_MODEL` ו-`ANTHROPIC_SMALL_FAST_MODEL`) דרך `--settings`, ו-`--resume` (החלטות 1 ו-4 ב-`PLAN.md` סעיף 3).
 - **מודל בלי תמיכה בכלים** (למשל `gemma3:27b`) נכשל עם `API Error: 400 ... does not support tools` ואינו שמיש עם Claude Code.
 - **Checkpoints:** ההגדרה "Rewind code (checkpoints)" של ה-CLI (`/config checkpoints=true`) **אינה** מפעילה rewind בהרצה של התוסף. התוסף מפעיל אותו בעצמו עם `CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING=1` ו-`--replay-user-messages`. אין צורך לשנות את ההגדרה הקבועה; מי שרוצה לכבות אותה: `claude -p "/config checkpoints=false"`.
+- **סגנון תשובות קבוע:** הפקודה `/output-style` בתוסף משנה את סגנון התשובות רק לשיחה הנוכחית ולא נשמרת. כדי לקבוע סגנון ברירת מחדל קבוע, מוסיפים ל-`~/.claude/settings.json` (או ל-`.claude/settings.json` של הפרויקט) את השורה `"outputStyle": "<שם הסגנון>"`.
 - **הפרויקט `claude-gui`** נפרד, וההגדרות שלו (`config.json`) לא משפיעות על התוסף.
 
 ## 7. הגדרות התוסף וקיצורי מקלדת

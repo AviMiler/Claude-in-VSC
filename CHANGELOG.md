@@ -4,6 +4,9 @@ Newest first. Each entry: what changed + why. Dates are commit dates. "Verified"
 
 Older entries: CHANGELOG-archive.md.
 
+## 2026-12-08 (M-4 output-style picker)
+- `/output-style` lists the CLI's styles; a pick restarts the CLI with `outputStyle` in `--settings` + `--resume`, current conversation only. Local command names are now exempt from the terminal-only check. Unit-tested only (533/533).
+
 ## 2026-12-07 (docs: R-4 / M-4 / X-3 probe results)
 - Recorded the CLI 2.1.246 probe (`DEPENDENCIES.md` row 47): X-3 has `--worktree`; M-4 output styles exist but do not shrink the system prompt; R-4 live output is not sent (waits for an upgrade). `PLAN.md` section 11 and `AGENT_CONTEXT.md` updated.
 
