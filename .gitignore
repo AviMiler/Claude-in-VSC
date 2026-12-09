@@ -6,3 +6,8 @@ dev/probe5-check.zip
 # Stray scratch files created by the editor
 *מסמך טקסט חדש.txt
 /dist/
+
+# Local CLI probes (kept out of git)
+dev/probe-context-midturn.js.txt
+dev/probe-r4-m4-x3.js.txt
+dev/probe-r4-m4-x3.js.zip
