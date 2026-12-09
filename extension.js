@@ -1,6 +1,7 @@
 // Entry point: builds the shared services and wires each feature. No feature logic lives here.
 const vscode = require('vscode');
 const { createLogger } = require('./src/util/logger');
+const { readBuildId } = require('./src/util/build-info');
 const { createSettings } = require('./src/util/settings');
 const { supportsSecondarySidebar } = require('./src/util/vscode-version');
 const { createRegistry } = require('./src/panels/panel-registry');
@@ -20,12 +21,13 @@ function activate(context) {
   const registry = createRegistry();
   services = { logger, settings, registry, extensionUri: context.extensionUri };
   context.subscriptions.push(logger, settings);
+  const build = readBuildId(context.extensionPath);
+  logger.info('settings', `activated (build ${build}, VS Code ${vscode.version}); ${describeSettings(settings.get())}`);
 
   vscode.commands.executeCommand('setContext', 'claude-local:doesNotSupportSecondarySidebar', !supportsSecondarySidebar());
 
   panels.register(context, services);
   require('./src/uri').register(context, services);
-  logger.info('settings', `activated (VS Code ${vscode.version}); ${describeSettings(settings.get())}`);
   context.subscriptions.push(settings.onDidChange((s) => logger.info('settings', `changed: ${describeSettings(s)}`)));
 }
 
