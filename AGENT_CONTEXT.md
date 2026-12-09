@@ -30,14 +30,15 @@ Pick model and effort per task/subagent by real difficulty: trivial edits → Ha
 - **Split big work** into short agents (build, then docs), not one agent past 200k tokens.
 
 ## Last changes (newest first; details in CHANGELOG.md)
+- 2026-12-08 CRLF fix: `reviewTexts` and R-2 `minimalEdit` work in LF like the CLI Edit (`DEPENDENCIES.md` 22b); 541/541, unit only.
 - 2026-12-08 M-4: `/output-style` picker (CLI-reported styles; restart with `outputStyle` in `--settings` + `--resume`; this conversation only); local command names exempt from the terminal-only check; suite 533/533, unit-tested only.
 - 2026-12-07 R-2: editable proposed side in the block review ("אשר את הגרסה שלי"); model not told of the edit (CLI limit, `DEPENDENCIES.md` 22a); unit-tested only.
 - 2026-12-07 gauge refresh on card open (FUTURE_FEATURES 6.1): `refreshContext` message, throttled 2 s, full between turns / CLI-only mid-turn; unit-tested only.
 - 2026-12-03 gauge during a turn (FUTURE_FEATURES 6.2): throttled `get_context_usage` after each assistant message / tool result (`context-meter.js`, hook in `conversation.js`); suite 435/435, unit-tested only; real-CLI growth inside a tool turn unverified (drop if it does not grow).
-- 2026-11-24 P-3: "לרקע" button on a running Bash tool (`background_tasks {tool_use_id}`); suite 424/424, unit-tested only; real CLI answer unverified.
 
 ## Next steps (detail: `PLAN.md`, `spec.md` "Verification status", `dev/must-check.txt`)
-- User runs real-VS-Code checks: R-1, R-2 (`spec.md` "Verification status"; also the R-1 CRLF `reviewTexts` bug), window per model, L-1 (`dev/must-check.txt` 7.6.2) and M-3 (6.4).
+- User runs real-VS-Code checks: R-1, R-2 (`spec.md` "Verification status"), window per model, L-1 (`dev/must-check.txt` 7.6.2) and M-3 (6.4).
+- CRLF fix on CLI 2.1.246: multi-line Edit on a CRLF file — review opens; partial and R-2 approvals land, CRLF kept.
 - Real-CLI check of the gauge during a turn: a tool-using turn ("read three files and summarise") must step the gauge up between tool uses, else drop 6.2 (`FUTURE_FEATURES.md` section 6); 6.1: opening the card must refresh it (and the load line between turns).
 - Real-CLI check of M-4: `outputStyle` from `--settings` is honoured and a resumed conversation answers in the new style (`dev/open-checks.txt`).
 - Everything is unverified in real VS Code and the real CLI; open checks in `dev/open-checks.txt`.

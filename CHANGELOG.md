@@ -4,6 +4,9 @@ Newest first. Each entry: what changed + why. Dates are commit dates. "Verified"
 
 Older entries: CHANGELOG-archive.md.
 
+## 2026-12-08 (CRLF review fix)
+- Block review and R-2 "approve my version" now work in LF like the CLI's Edit tool, so multi-line edits on CRLF files are found and the CLI keeps CRLF (`DEPENDENCIES.md` 22b). Unit-tested only (541/541).
+
 ## 2026-12-08 (M-4 output-style picker)
 - `/output-style` lists the CLI's styles; a pick restarts the CLI with `outputStyle` in `--settings` + `--resume`, current conversation only. Local command names are now exempt from the terminal-only check. Unit-tested only (533/533).
 

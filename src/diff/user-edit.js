@@ -2,12 +2,12 @@
 // review text counts as edited, the smallest Edit that turns the file on disk into the user's version, and the
 // permission answer for "approve my version". No vscode here, so it is unit-tested directly.
 
+const { normalizeEol } = require('./blocks');
+
 const BACK_TO_DISK_MESSAGE = 'The user edited the proposed change back to the current file content, so nothing was written.';
 
 // Line endings as LF only (VS Code normalizes a mixed-EOL document on load, so raw compares give false hits).
-function normalizeText(text) {
-  return String(text || '').replace(/\r\n/g, '\n');
-}
+const normalizeText = normalizeEol;
 
 function withEol(text, eol) {
   const lf = normalizeText(text);
@@ -27,20 +27,20 @@ function nextLineEnd(s, e) {
   const cur = s.indexOf('\n', e);
   if (cur < 0) return null;
   const next = s.indexOf('\n', cur + 1);
-  const n = next < 0 ? s.length : next;
-  return n > cur + 1 && s[n - 1] === '\r' ? n - 1 : n;
+  return next < 0 ? s.length : next;
 }
 
 // The smallest {old_string, new_string} that turns `disk` into `userText`: the changed middle (common prefix
 // and suffix stripped), widened to whole lines and then line by line until old_string is non-empty and occurs
-// once in `disk`; the whole file when nothing smaller is unique. The user text is converted to the line endings
-// of `disk` first, so old_string matches the disk bytes. Invariant: replacing the one occurrence of old_string
-// in `disk` by new_string gives the user text in the disk's line endings.
+// once in `disk`; the whole file when nothing smaller is unique. Both texts are LF-normalized first, because the
+// CLI's Edit matches old_string in the LF-normalized file and writes the file's own line endings back (an
+// old_string with CRLF would never match). Invariant: replacing the one occurrence of old_string in the
+// LF-normalized disk by new_string and applying the CLI's line endings (CRLF when CRLF lines outnumber LF
+// lines, else LF) gives the user text in the file's line endings.
 function minimalEdit(disk, userText) {
-  const d = String(disk || '');
-  // A disk with mixed line endings gets CRLF throughout: accepted, VS Code already normalizes the document's EOL.
+  const d = normalizeText(disk);
   // An empty `d` gives an empty old_string; unreachable, because a review needs a non-empty old_string in the file.
-  const u = withEol(userText, d.includes('\r\n') ? '\r\n' : '\n');
+  const u = normalizeText(userText);
   const max = Math.min(d.length, u.length);
   let p = 0;
   while (p < max && d[p] === u[p]) p += 1;
@@ -52,7 +52,6 @@ function minimalEdit(disk, userText) {
   if (oldEnd < d.length && d[oldEnd - 1] !== '\n') {
     const nl = d.indexOf('\n', oldEnd);
     end = nl < 0 ? d.length : nl;
-    if (nl > oldEnd && d[nl - 1] === '\r') end = nl - 1;
   }
   const unique = (old) => old !== '' && d.indexOf(old, d.indexOf(old) + 1) < 0;
   let up = true; // widen upwards first, then downwards, alternating while both are possible
