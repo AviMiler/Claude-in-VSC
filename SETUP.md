@@ -16,6 +16,14 @@ C:\Users\206861775\.vscode\extensions\local.claude-local-0.1.0
 
 (לפיתוח אפשר גם `code --extensionDevelopmentPath=<נתיב הריפו>`.)
 
+**אריזה להתקנה (במחשב הפיתוח):** מריצים `python dev/build-vsix.py`. הקובץ נוצר ב-`dist/claude-local-0.1.0.vsix` (התיקייה `dist/` אינה נכנסת ל-git). מתקינים עם:
+
+```
+code --install-extension dist/claude-local-0.1.0.vsix --force
+```
+
+האריזה מטביעה בחבילה את מזהה ה-commit. השורה הראשונה ביומן "Claude Code Local" (`Show Logs`) היא `[settings] activated (build <מזהה>, VS Code ...)`: `-dirty` אחרי המזהה אומר שהחבילה נבנתה משינויים שלא נעשה להם commit, ו-`dev` אומר שהתוסף רץ מקוד המקור (`--extensionDevelopmentPath`) ולא מחבילה.
+
 ## 3. קובץ ההגדרות של ה-CLI
 
 הנתיב: `C:\Users\206861775\.claude\settings.json`

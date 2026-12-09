@@ -4,6 +4,9 @@ Newest first. Each entry: what changed + why. Dates are commit dates. "Verified"
 
 Older entries: CHANGELOG-archive.md.
 
+## 2026-12-09 (A-4: build id in the log)
+- `dev/build-vsix.py` stamps the commit id (`-dirty` if tracked files changed) into the vsix only; the log's first line is now `[settings] activated (build <id|dev>, VS Code X)`. Extended the Python packager, not a new npm script (`DECISIONS.md`). Unit-tested only (564/564).
+
 ## 2026-12-09 (mask JSON secrets in the log)
 - `redact` masks secret-named JSON string values (`"…TOKEN/KEY/SECRET/PASSWORD/AUTH…":"…"`, plain and escaped), so the `start` and `--settings env` lines no longer leak a token. `describeCall` uses the same escape-aware mask (a value with `"` or `\` leaked its tail; hyphenated keys were missed). Over-masks keys like `MAX_CONTEXT_TOKENS`, by design. Unit-tested only (549/549).
 
