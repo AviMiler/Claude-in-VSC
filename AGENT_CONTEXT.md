@@ -37,13 +37,13 @@ Pick model and effort per task/subagent by real difficulty: trivial edits → Ha
 - 2026-12-03 gauge during a turn (FUTURE_FEATURES 6.2): throttled `get_context_usage` after each assistant message / tool result (`context-meter.js`, hook in `conversation.js`); suite 435/435, unit-tested only; real-CLI growth inside a tool turn unverified (drop if it does not grow).
 
 ## Next steps (detail: `PLAN.md`, `spec.md` "Verification status", `dev/must-check.txt`)
-- **Log secret masking, open gaps (fixed 2026-12-09 for JSON values):** `redact` now masks secret-named JSON string values (plain and escaped). Still unmasked: CLI stderr lines (`conversation.js` ~302) with `Authorization: Basic …`, `x-api-key: …`, `https://user:pass@host`, `?api_key=…`; non-string JSON values; dotted keys (`anthropic.apiKey`); `NAME=value` with spaces keeps the tail. Next fix: stderr header/URL patterns.
+- **Next (user 2026-12-09, `PLAN.md` section 11):** build `A-4` (packaging script, commit id in the log's first line); one probe file for compaction progress in stream-json (`FUTURE_FEATURES.md` 7) and the autocompact buffer (4.1g).
 - User runs real-VS-Code checks: R-1, R-2 (`spec.md` "Verification status"), window per model, L-1 (`dev/must-check.txt` 7.6.2) and M-3 (6.4).
 - CRLF fix on CLI 2.1.246: multi-line Edit on a CRLF file — review opens; partial and R-2 approvals land, CRLF kept.
 - Real-CLI check of the gauge during a turn: a tool-using turn ("read three files and summarise") must step the gauge up between tool uses, else drop 6.2 (`FUTURE_FEATURES.md` section 6); 6.1: opening the card must refresh it (and the load line between turns).
 - Real-CLI check of M-4: `outputStyle` from `--settings` is honoured and a resumed conversation answers in the new style (`dev/open-checks.txt`).
 - Everything is unverified in real VS Code and the real CLI; open checks in `dev/open-checks.txt`.
-- Build queue (`PLAN.md` section 11): built P-3, Q-1, Q-5..Q-9, R-2, M-4; X-3 deferred by the user; R-4, M-6, X-4, Q-4 wait for a CLI upgrade; 4.1g check only; infrastructure A-1, A-2. Rejected: P-1, P-2/4.3g.
+- Build queue (`PLAN.md` section 11): built P-3, Q-1, Q-5..Q-9, R-2, M-4; X-3 deferred by the user; R-4, M-6, X-4, Q-4 and A-2 wait for a CLI upgrade; 4.1g check only. Rejected: P-1, P-2/4.3g; dropped 2026-12-09: A-1, A-6, stderr secret masking (log keeps JSON-value masking only).
 - M-1 same-turn hook upgrade is rejected (GUI-only rule); CLI upgrade: no (stay on 2.1.246).
 
 ## How to work here
