@@ -10,6 +10,9 @@ Older entries: CHANGELOG-archive.md.
 ## 2026-12-09 (log the exact CLI call)
 - The chat process logs, under `spawn`, the exact call before it starts: resolved executable, every argument (nav `--mcp-config` included), cwd, cmd.exe wrap; `-e` values, Bearer tokens and secret-named JSON values masked. Taken from the old `cli-connection-logs` branch (its message-text logging was left out: `spec.md` forbids message text in the log). Unit-tested only (537/537).
 
+## 2026-12-08 (docs: A-3 already fixed)
+- Re-checked A-3: both bugs (chip resent after compaction; replay-log cap) were fixed in `ff25b10` (2026-11-23). `PRODUCT_PROPOSAL.md` updated; no code change. Suite 533/533.
+
 ## 2026-12-08 (M-4 output-style picker)
 - `/output-style` lists the CLI's styles; a pick restarts the CLI with `outputStyle` in `--settings` + `--resume`, current conversation only. Local command names are now exempt from the terminal-only check. Unit-tested only (533/533).
 
