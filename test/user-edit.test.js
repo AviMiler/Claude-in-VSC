@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { normalizeText, isEdited, minimalEdit, userVersionDecision } = require('../src/diff/user-edit');
+const { cliEdit } = require('./cli-edit');
 
 // The text after applying an edit to `disk`; fails unless old_string occurs exactly once (the CLI's rule).
 function applyOnce(disk, { old_string: old, new_string: next }) {
@@ -48,20 +49,33 @@ for (const [name, disk, user, oldString, newString] of MINIMAL) {
   });
 }
 
-test('minimalEdit on a CRLF file: the strings carry the file\'s own line breaks, and a user text with LF still matches', () => {
+// The CLI matches old_string in the LF-normalized file, so the strings are LF-only on a CRLF disk and the CLI
+// writes the file's own line endings back.
+const lfOnly = (e) => !/\r/.test(e.old_string + e.new_string);
+
+test('minimalEdit on a CRLF file: LF-only strings that the CLI turns into the user text in CRLF', () => {
   const disk = 'a\r\nb\r\nc\r\nd';
   const edit = minimalEdit(disk, 'a\nb\nX\nY\nd');
-  assert.deepStrictEqual(edit, { old_string: 'c', new_string: 'X\r\nY' });
-  assert.strictEqual(applyOnce(disk, edit), 'a\r\nb\r\nX\r\nY\r\nd');
+  assert.deepStrictEqual(edit, { old_string: 'c', new_string: 'X\nY' });
+  assert.ok(lfOnly(edit));
+  assert.strictEqual(cliEdit(disk, edit), 'a\r\nb\r\nX\r\nY\r\nd');
   const del = minimalEdit(disk, toCrlf('a\nc\nd'));
-  assert.deepStrictEqual(del, { old_string: 'b\r\n', new_string: '' });
+  assert.deepStrictEqual(del, { old_string: 'b\n', new_string: '' });
+  assert.strictEqual(cliEdit(disk, del), 'a\r\nc\r\nd');
 });
 
-test('minimalEdit on a CRLF file keeps old_string equal to the disk bytes in a multi-line region', () => {
+test('minimalEdit on a CRLF file: a multi-line region is LF-only and unique in the normalized disk', () => {
   const disk = 'a\r\nb\r\nc\r\nd\r\ne';
   const edit = minimalEdit(disk, 'a\nB\nc\nD\ne');
-  assert.deepStrictEqual(edit, { old_string: 'b\r\nc\r\nd', new_string: 'B\r\nc\r\nD' });
-  assert.strictEqual(applyOnce(disk, edit), 'a\r\nB\r\nc\r\nD\r\ne');
+  assert.deepStrictEqual(edit, { old_string: 'b\nc\nd', new_string: 'B\nc\nD' });
+  assert.strictEqual(cliEdit(disk, edit), 'a\r\nB\r\nc\r\nD\r\ne');
+});
+
+test('minimalEdit on a CRLF file: uniqueness is judged in the normalized text', () => {
+  const disk = 'x\r\nfoo\r\ny\r\nfoo\r\nz';
+  const edit = minimalEdit(disk, 'x\nfoo\ny\nFOO\nz');
+  assert.deepStrictEqual(edit, { old_string: 'y\nfoo', new_string: 'y\nFOO' });
+  assert.strictEqual(cliEdit(disk, edit), 'x\r\nfoo\r\ny\r\nFOO\r\nz');
 });
 
 const EDIT_INPUT = { file_path: '/p/a.js', old_string: 'b\nc', new_string: 'B\nc', replace_all: false };
@@ -113,11 +127,12 @@ test('decision: Edit at the very start and the very end of the file', () => {
   assert.strictEqual(applyOnce(DISK, end.updatedInput), 'a\nB\nc\nd\ne\nf');
 });
 
-test('decision: Edit on a CRLF file sends strings that match the disk bytes', () => {
+test('decision: Edit on a CRLF file sends LF strings that the CLI turns into the user text in CRLF', () => {
   const disk = 'a\r\nb\r\nc\r\nd\r\ne';
   const d = decide({ openedDisk: disk, diskNow: disk, proposal: 'a\r\nB\r\nc\r\nd\r\ne', userText: 'a\nB\nc\nd\nE' });
-  assert.strictEqual(applyOnce(disk, d.updatedInput), 'a\r\nB\r\nc\r\nd\r\nE');
-  assert.strictEqual(d.updatedInput.old_string, 'b\r\nc\r\nd\r\ne');
+  assert.strictEqual(cliEdit(disk, d.updatedInput), 'a\r\nB\r\nc\r\nd\r\nE');
+  assert.strictEqual(d.updatedInput.old_string, 'b\nc\nd\ne');
+  assert.ok(lfOnly(d.updatedInput));
 });
 
 test('decision: Edit with a duplicated line is widened until old_string is unique', () => {
@@ -159,11 +174,15 @@ test('decision: a Write of a new file that appeared on disk meanwhile (openedDis
   assert.deepStrictEqual(d, { kind: 'diskChanged' });
 });
 
-test('minimalEdit on a disk with mixed line endings: the whole user text takes CRLF (accepted; the editor already normalizes)', () => {
-  const disk = 'a\r\nb\nc\nd';
-  const edit = minimalEdit(disk, 'a\nb\nC\nd');
-  assert.deepStrictEqual(edit, { old_string: 'b\nc', new_string: 'b\r\nC\r' });
-  assert.strictEqual(applyOnce(disk, edit), 'a\r\nb\r\nC\r\nd');
+test('minimalEdit on a disk with mixed line endings: the CLI writes the user text in its detected majority EOL', () => {
+  const crlfMajority = 'a\r\nb\r\nc\nd';
+  const e1 = minimalEdit(crlfMajority, 'a\nb\nC\nd');
+  assert.ok(lfOnly(e1));
+  assert.strictEqual(cliEdit(crlfMajority, e1), 'a\r\nb\r\nC\r\nd');
+  const lfMajority = 'a\r\nb\nc\nd';
+  const e2 = minimalEdit(lfMajority, 'a\nb\nC\nd');
+  assert.ok(lfOnly(e2));
+  assert.strictEqual(cliEdit(lfMajority, e2), 'a\nb\nC\nd');
 });
 
 test('minimalEdit of an empty disk gives an empty old_string (unreachable: a review needs a non-empty old_string in the file)', () => {

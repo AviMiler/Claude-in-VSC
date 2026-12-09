@@ -53,3 +53,76 @@ test('decision: all kept -> original input, none -> deny, some -> updatedInput',
   const wb = diffBlocks(wt.before, wt.after);
   assert.strictEqual(decision('Write', w, wt, wb, [false, true]).updatedInput.content, 'a\nb\nc\nd\ne2\ne3\nf');
 });
+
+// --- CRLF files: the CLI matches old_string in the LF-normalized text and writes the file's own line endings ---
+const { cliEdit } = require('./cli-edit');
+const CRLF_DISK = 'one\r\ntwo\r\nthree\r\nfour\r\n';
+
+test('CRLF Edit review: a multi-line LF old_string is found; fullAfter is what the CLI writes', () => {
+  const input = { file_path: 'x', old_string: 'two\nthree', new_string: 'TWO\nthree' };
+  const t = reviewTexts('Edit', input, CRLF_DISK);
+  assert.ok(t);
+  assert.strictEqual(t.fullBefore, CRLF_DISK);
+  assert.strictEqual(t.fullAfter, cliEdit(CRLF_DISK, input));
+  assert.strictEqual(t.fullAfter, 'one\r\nTWO\r\nthree\r\nfour\r\n');
+  assert.strictEqual(t.lineOffset, 1);
+  assert.strictEqual(t.before, 'two\nthree');
+  assert.strictEqual(t.after, 'TWO\nthree');
+});
+
+test('CRLF Edit review: a single-line edit', () => {
+  const input = { file_path: 'x', old_string: 'three', new_string: 'THREE' };
+  const t = reviewTexts('Edit', input, CRLF_DISK);
+  assert.strictEqual(t.fullAfter, cliEdit(CRLF_DISK, input));
+  assert.strictEqual(t.lineOffset, 2);
+  assert.strictEqual(t.fullBefore, CRLF_DISK);
+});
+
+test('CRLF Edit review: an old_string that contains CRLF is not found by the CLI -> null', () => {
+  assert.strictEqual(reviewTexts('Edit', { old_string: 'two\r\nthree', new_string: 'x' }, CRLF_DISK), null);
+});
+
+test('CRLF Edit review: replace_all stays unreviewed by block', () => {
+  assert.strictEqual(reviewTexts('Edit', { old_string: 'two', new_string: 'x', replace_all: true }, CRLF_DISK), null);
+});
+
+test('CRLF Edit review: uniqueness is judged in the LF-normalized text', () => {
+  const disk = 'a\r\nb\r\na\r\nb\r\nc\r\n';
+  assert.strictEqual(reviewTexts('Edit', { old_string: 'a\nb', new_string: 'x' }, disk), null);
+  assert.ok(reviewTexts('Edit', { old_string: 'b\na\nb\nc', new_string: 'x' }, disk));
+});
+
+test('CRLF Edit decision: a partial keep gives the CLI a file with only the kept blocks, in CRLF', () => {
+  const disk = 'x\r\n' + before.replace(/\n/g, '\r\n') + '\r\ny\r\n';
+  const input = { file_path: 'f.txt', old_string: before, new_string: after };
+  const texts = reviewTexts('Edit', input, disk);
+  const blocks = diffBlocks(texts.before, texts.after);
+  assert.strictEqual(blocks.length, 2);
+  const some = decision('Edit', input, texts, blocks, [true, false]);
+  assert.strictEqual(some.updatedInput.old_string, before);
+  assert.strictEqual(cliEdit(disk, some.updatedInput), 'x\r\na\r\nB\r\nc\r\nd\r\ne\r\nf\r\ny\r\n');
+  assert.deepStrictEqual(decision('Edit', input, texts, blocks, [true, true]), { behavior: 'allow', updatedInput: input });
+});
+
+test('CRLF Write review: only content changes make blocks; a partial keeps the proposal\'s own line endings', () => {
+  const diskCrlf = 'a\r\nb\r\nc';
+  const lfInput = { file_path: 'n.txt', content: 'a\nB\nc' };
+  const t = reviewTexts('Write', lfInput, diskCrlf);
+  assert.strictEqual(t.fullBefore, diskCrlf);
+  assert.strictEqual(t.fullAfter, 'a\nB\nc');
+  const blocks = diffBlocks(t.before, t.after);
+  assert.strictEqual(blocks.length, 1);
+  assert.deepStrictEqual(decision('Write', lfInput, t, blocks, [true]), { behavior: 'allow', updatedInput: lfInput });
+
+  const two = { file_path: 'n.txt', content: 'a\nB\nc\nd\nE' };
+  const t2 = reviewTexts('Write', two, 'a\r\nb\r\nc\r\nd\r\ne');
+  const b2 = diffBlocks(t2.before, t2.after);
+  assert.strictEqual(b2.length, 2);
+  assert.strictEqual(decision('Write', two, t2, b2, [true, false]).updatedInput.content, 'a\nB\nc\nd\ne');
+
+  const crlfInput = { file_path: 'n.txt', content: 'a\r\nB\r\nc\r\nd\r\nE' };
+  const t3 = reviewTexts('Write', crlfInput, 'a\r\nb\r\nc\r\nd\r\ne');
+  const b3 = diffBlocks(t3.before, t3.after);
+  assert.strictEqual(b3.length, 2);
+  assert.strictEqual(decision('Write', crlfInput, t3, b3, [true, false]).updatedInput.content, 'a\r\nB\r\nc\r\nd\r\ne');
+});

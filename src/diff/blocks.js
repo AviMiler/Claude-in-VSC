@@ -1,7 +1,28 @@
 // Pure line diff for per-block approval (package F): splits a change into blocks (hunks) and rebuilds
 // the text from the blocks the user kept. No vscode here, so it is unit-tested directly.
+// Line endings follow the claude CLI: Edit matches old_string in the LF-normalized file and writes the file's own
+// line endings back; Write writes `content` exactly as given. So blocks are always computed on LF text.
 
 const MAX_CELLS = 4000000; // LCS table limit; a bigger middle becomes one block (still correct)
+
+// The text with every CRLF turned into LF (what the CLI's Edit matches against).
+function normalizeEol(text) {
+  return String(text || '').replace(/\r\n/g, '\n');
+}
+
+// The line ending the CLI's Edit writes for a file: CRLF only when CRLF line breaks outnumber bare LF ones in the
+// first 4096 chars of the raw text, else LF.
+function detectEol(raw) {
+  const head = String(raw || '').slice(0, 4096);
+  const crlf = (head.match(/\r\n/g) || []).length;
+  const lf = (head.match(/\n/g) || []).length - crlf;
+  return crlf > lf ? '\r\n' : '\n';
+}
+
+// The CLI's write step: with CRLF the whole text gets CRLF line breaks; with LF the text is written as is.
+function applyEol(text, eol) {
+  return eol === '\r\n' ? normalizeEol(text).split('\n').join('\r\n') : String(text || '');
+}
 
 function splitLines(text) {
   return String(text || '').split('\n');
@@ -77,35 +98,41 @@ function applyBlocks(before, blocks, accepted) {
 
 // What a review of an Edit or Write call compares. `fileText` is the file on disk ('' when new).
 // Returns {before, after, fullBefore, fullAfter, lineOffset} or null when the call cannot be reviewed
-// by block (another tool, replace_all, or old_string not found once in the file).
+// by block (another tool, replace_all, or old_string not found once in the file). `before`/`after` are LF text
+// (what the blocks are computed on); `fullBefore` is the raw disk text and `fullAfter` the file as the CLI would
+// write it (Write: `content` as given; Edit: the file's own line endings).
 function reviewTexts(tool, input, fileText) {
   const disk = String(fileText || '');
   if (tool === 'Write' && typeof input.content === 'string') {
-    return { before: disk, after: input.content, fullBefore: disk, fullAfter: input.content, lineOffset: 0 };
+    return { before: normalizeEol(disk), after: normalizeEol(input.content), fullBefore: disk, fullAfter: input.content, lineOffset: 0 };
   }
   if (tool === 'Edit' && typeof input.old_string === 'string' && typeof input.new_string === 'string' && !input.replace_all) {
-    const at = disk.indexOf(input.old_string);
-    if (at < 0 || !input.old_string || disk.indexOf(input.old_string, at + 1) >= 0) return null;
+    const lf = normalizeEol(disk);
+    const at = lf.indexOf(input.old_string);
+    if (at < 0 || !input.old_string || lf.indexOf(input.old_string, at + 1) >= 0) return null;
+    const replaced = lf.slice(0, at) + input.new_string + lf.slice(at + input.old_string.length);
     return {
       before: input.old_string,
       after: input.new_string,
       fullBefore: disk,
-      fullAfter: disk.slice(0, at) + input.new_string + disk.slice(at + input.old_string.length),
-      lineOffset: disk.slice(0, at).split('\n').length - 1,
+      fullAfter: applyEol(replaced, detectEol(disk)),
+      lineOffset: lf.slice(0, at).split('\n').length - 1,
     };
   }
   return null;
 }
 
-// The decision to send back to the CLI: all kept -> the original input; none -> deny; some ->
-// the input with the kept blocks only (`updatedInput`).
+// The decision to send back to the CLI: all kept -> the original input; none -> deny; some -> the input with
+// the kept blocks only (`updatedInput`). Edit: old_string stays, new_string is the merged LF text (the CLI applies
+// the file's line endings). Write: `content` gets the proposal's own line endings (the CLI writes it as is).
 function decision(tool, input, texts, blocks, accepted) {
   const kept = accepted.filter(Boolean).length;
   if (kept === 0) return { behavior: 'deny', message: 'The user rejected every block of this change.' };
   if (kept === blocks.length) return { behavior: 'allow', updatedInput: input };
   const merged = applyBlocks(texts.before, blocks, accepted);
-  const updatedInput = tool === 'Write' ? { ...input, content: merged } : { ...input, new_string: merged };
+  const content = String(input.content || '').includes('\r\n') ? applyEol(merged, '\r\n') : merged;
+  const updatedInput = tool === 'Write' ? { ...input, content } : { ...input, new_string: merged };
   return { behavior: 'allow', updatedInput, partial: { kept, total: blocks.length } };
 }
 
-module.exports = { diffBlocks, applyBlocks, reviewTexts, decision };
+module.exports = { normalizeEol, detectEol, applyEol, diffBlocks, applyBlocks, reviewTexts, decision };
