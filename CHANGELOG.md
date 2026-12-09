@@ -4,6 +4,9 @@ Newest first. Each entry: what changed + why. Dates are commit dates. "Verified"
 
 Older entries: CHANGELOG-archive.md.
 
+## 2026-12-09 (mask JSON secrets in the log)
+- `redact` masks secret-named JSON string values (`"…TOKEN/KEY/SECRET/PASSWORD/AUTH…":"…"`, plain and escaped), so the `start` and `--settings env` lines no longer leak a token. `describeCall` uses the same escape-aware mask (a value with `"` or `\` leaked its tail; hyphenated keys were missed). Over-masks keys like `MAX_CONTEXT_TOKENS`, by design. Unit-tested only (549/549).
+
 ## 2026-12-09 (log the exact CLI call)
 - The chat process logs, under `spawn`, the exact call before it starts: resolved executable, every argument (nav `--mcp-config` included), cwd, cmd.exe wrap; `-e` values, Bearer tokens and secret-named JSON values masked. Taken from the old `cli-connection-logs` branch (its message-text logging was left out: `spec.md` forbids message text in the log). Unit-tested only (537/537).
 

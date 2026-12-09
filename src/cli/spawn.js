@@ -37,7 +37,7 @@ function describeCall(exe, args, cwd, viaCmd = false) {
       a = eq > 0 ? `${a.slice(0, eq)}=***` : '***';
     }
     a = a.replace(/(Bearer\s+)[^\s"']+/gi, '$1***')
-      .replace(/("[A-Za-z0-9_]*(?:TOKEN|KEY|SECRET|PASSWORD|AUTH)[A-Za-z0-9_]*"\s*:\s*)"[^"]*"/gi, '$1"***"');
+      .replace(/("[\w-]{0,64}(?:TOKEN|KEY|SECRET|PASSWORD|AUTH)[\w-]{0,64}"\s*:\s*)"(?:[^"\\]|\\.)*"/gi, '$1"***"');
     return /[\s"]/.test(a) || a === '' ? `"${a.replace(/"/g, '\\"')}"` : a;
   });
   return `${[exe, ...shown].join(' ')} (cwd ${cwd || process.cwd()}${viaCmd ? ', via cmd.exe' : ''})`;
