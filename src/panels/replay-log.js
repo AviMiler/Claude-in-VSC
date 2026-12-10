@@ -7,7 +7,8 @@
 //
 // Kinds of host -> webview messages:
 //   base      `sessionLoaded` (a resumed transcript): replaces everything before it.
-//   thread    `events` and the thread nodes below, kept in order.
+//   thread    `events` and the thread nodes below, kept in order (activity rows too; a tool's
+//             `toolProgress` / `toolInput` are folded into their tool item).
 //   snapshot  the last one of each type is enough (bars, pickers, meter).
 //   other     not kept (notices, menus, search results, focus...).
 
@@ -119,8 +120,30 @@ function addEvent(log, ev) {
     if (at === undefined) {
       push(log, { ev }, log.tools, ev.id);
     } else if (ev.final || !log.items[at].ev.final) {
-      replaceAt(log, at, { ev });
+      // The elapsed time reported while the tool ran belongs to the row, not to one input version.
+      const elapsed = log.items[at].ev.elapsedSeconds;
+      replaceAt(log, at, { ev: elapsed === undefined ? ev : { ...ev, elapsedSeconds: elapsed } });
     }
+    return;
+  }
+  if (ev.kind === 'toolInput') {
+    // The input of a tool that is still streaming it: updates the running item in place. A tool
+    // that already has its final input (or is unknown to the log) ignores a late piece.
+    const at = log.tools.get(ev.id);
+    const prev = at === undefined ? null : log.items[at].ev;
+    if (prev && !prev.final) {
+      const next = { ...prev, input: ev.input || {} };
+      if (ev.partialJson) next.partialJson = ev.partialJson;
+      else delete next.partialJson;
+      replaceAt(log, at, { ev: next });
+    }
+    return;
+  }
+  if (ev.kind === 'toolProgress') {
+    // Folded into the tool's own item (latest wins): no item of its own, so a chatty tool cannot
+    // fill the log. Progress for a tool the log does not know (dropped or never shown) is ignored.
+    const at = log.tools.get(ev.toolUseId);
+    if (at !== undefined) log.items[at].ev.elapsedSeconds = ev.elapsedSeconds;
     return;
   }
   if (ev.kind === 'status') return; // only the live spinner word

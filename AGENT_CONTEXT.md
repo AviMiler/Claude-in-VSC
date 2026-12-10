@@ -30,19 +30,19 @@ Pick model and effort per task/subagent by real difficulty: trivial edits → Ha
 - **Split big work** into short agents (build, then docs), not one agent past 200k tokens.
 
 ## Last changes (newest first; details in CHANGELOG.md)
-- 2026-12-09 A-4: `dev/build-vsix.py` stamps the commit id into the vsix; the log's first line shows `build <id|dev>` (`src/util/build-info.js`); 564/564, unit-tested only.
-- 2026-12-08 CRLF fix: `reviewTexts` and R-2 `minimalEdit` work in LF like the CLI Edit (`DEPENDENCIES.md` 22b); 541/541, unit only.
-- 2026-12-08 M-4: `/output-style` picker (CLI-reported styles; restart with `outputStyle` in `--settings` + `--resume`; this conversation only); local command names exempt from the terminal-only check; suite 533/533, unit-tested only.
-- 2026-12-07 R-2: editable proposed side in the block review ("אשר את הגרסה שלי"); model not told of the edit (CLI limit, `DEPENDENCIES.md` 22a); unit-tested only.
-- 2026-12-07 gauge refresh on card open (FUTURE_FEATURES 6.1): `refreshContext` message, throttled 2 s, full between turns / CLI-only mid-turn; unit-tested only.
+- 2026-12-10 Activity rows: every CLI event as collapsed thread rows, `showAllActivity` default on; field names guessed (`DEPENDENCIES.md` 48); unit + preview only.
+- 2026-12-09 A-4: commit id stamped into the vsix, shown in the log's first line; unit only.
+- 2026-12-08 CRLF fix: block review and R-2 work in LF like the CLI Edit (`DEPENDENCIES.md` 22b); unit only.
+- 2026-12-08 M-4: `/output-style` picker (restart with `outputStyle` in `--settings` + `--resume`); unit only.
+- 2026-12-07 R-2: editable proposed side in the block review; model not told of the edit (`DEPENDENCIES.md` 22a); unit only.
 
 ## Next steps (detail: `PLAN.md`, `spec.md` "Verification status", `dev/must-check.txt`)
 - **Next (user 2026-12-09, `PLAN.md` section 11):** one probe file for compaction progress in stream-json (`FUTURE_FEATURES.md` 7) and the autocompact buffer (4.1g).
-- User checks on the work machine that the log's first line shows the build id (`python dev/build-vsix.py`, install the vsix; `-dirty` = uncommitted changes).
-- User runs real-VS-Code checks: R-1, R-2 (`spec.md` "Verification status"), window per model, L-1 (`dev/must-check.txt` 7.6.2) and M-3 (6.4).
-- CRLF fix on CLI 2.1.246: multi-line Edit on a CRLF file — review opens; partial and R-2 approvals land, CRLF kept.
-- Real-CLI check of the gauge during a turn: a tool-using turn ("read three files and summarise") must step the gauge up between tool uses, else drop 6.2 (`FUTURE_FEATURES.md` section 6); 6.1: opening the card must refresh it (and the load line between turns).
-- Real-CLI check of M-4: `outputStyle` from `--settings` is honoured and a resumed conversation answers in the new style (`dev/open-checks.txt`).
+- Activity rows: user checks rows for a tool turn, a hook, `/compact`, a local command; capture real lines for `DEPENDENCIES.md` 48; decide if error rows show with the setting off; `onError` wiring untested.
+- User checks the build id in the log's first line (`python dev/build-vsix.py`, install the vsix).
+- User runs real-VS-Code checks: R-1, R-2 (`spec.md` "Verification status"), window per model, L-1 (`dev/must-check.txt` 7.6.2) M-3 (6.4), and the CRLF fix (multi-line Edit on a CRLF file: review opens, partial and R-2 approvals land, CRLF kept).
+- Real-CLI gauge check: a tool-using turn must step the gauge up between tool uses, else drop 6.2; opening the card must refresh it (6.1; `FUTURE_FEATURES.md` 6).
+- Real-CLI M-4 check: `outputStyle` from `--settings` is honoured after resume.
 - Everything is unverified in real VS Code and the real CLI; open checks in `dev/open-checks.txt`.
 - Build queue (`PLAN.md` section 11): built P-3, Q-1, Q-5..Q-9, R-2, M-4; X-3 deferred by the user; R-4, M-6, X-4, Q-4 and A-2 wait for a CLI upgrade; 4.1g check only. Rejected: P-1, P-2/4.3g; dropped 2026-12-09: A-1, A-6, stderr secret masking (log keeps JSON-value masking only).
 - M-1 same-turn hook upgrade is rejected (GUI-only rule); CLI upgrade: no (stay on 2.1.246).

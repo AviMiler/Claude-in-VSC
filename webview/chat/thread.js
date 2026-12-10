@@ -146,14 +146,27 @@
   // --- tool rows ------------------------------------------------------------------------------
 
   function renderTool(t) {
-    const s = CL.tools.summary(t.name, t.input);
+    let s;
+    try {
+      s = CL.tools.summary(t.name, t.input);
+    } catch (e) {
+      if (t.final) throw e;
+      return; // a half-streamed input of an unexpected shape: the final input draws the row
+    }
     t.summaryEl.textContent = s.text;
     t.openBtn.hidden = !s.path;
     t.path = s.path;
     t.line = s.line;
     if (t.node.classList.contains('open')) {
-      t.bodyEl.replaceChildren(...CL.tools.body(t.name, t.input, t.result));
+      t.bodyEl.replaceChildren(...CL.tools.body(t.name, t.input, t.result, t.final ? undefined : t.partialJson));
     }
+  }
+
+  // Elapsed time of a running tool (CLI `tool_progress`); hidden with the other activity rows when the setting is off.
+  function setElapsed(t, seconds) {
+    const text = CL.displayLogic.elapsedText(seconds);
+    t.elapsedEl.textContent = text;
+    t.elapsedEl.hidden = !text;
   }
 
   function setToolState(t, state) {
@@ -175,9 +188,11 @@
     if (!t) {
       const summaryEl = el('span', { class: 'tool-summary', dir: 'auto' });
       const bodyEl = el('div', { class: 'tool-body' });
+      const elapsedEl = el('span', { class: 'tool-elapsed act-only', hidden: true });
       const head = el('button', { class: 'tool-head', type: 'button' },
         el('span', { class: 'tool-name', text: CL.tools.displayName(ev.name) }),
         summaryEl,
+        elapsedEl,
         el('span', { class: 'tool-toggle', text: '▾' }));
       // A sibling of the head (never nested in it): the editor moves only on this click.
       const openBtn = el('button', { class: 'tool-open', type: 'button', title: 'פתיחה בעורך', 'aria-label': 'פתיחה בעורך', hidden: true }, openIcon());
@@ -186,7 +201,7 @@
         ? el('button', { class: 'tool-bg', type: 'button', text: 'לרקע', title: 'הרצה ברקע: Claude ימשיך בלי לחכות לפקודה' })
         : null;
       const node = el('div', { class: `tl tl-tool running${ev.name === 'TodoWrite' ? ' tl-todo' : ''}` }, el('div', { class: 'tool-line' }, head, bgBtn, openBtn), bodyEl);
-      t = { node, summaryEl, bodyEl, openBtn, navCard: null, name: ev.name, input: ev.input || {}, result: null };
+      t = { node, summaryEl, bodyEl, elapsedEl, openBtn, navCard: null, final: false, partialJson: undefined, name: ev.name, input: ev.input || {}, result: null };
       head.addEventListener('click', () => {
         node.classList.toggle('open');
         renderTool(t);
@@ -204,7 +219,16 @@
       tools.set(ev.id, t);
       currentTurn().append(node);
     }
-    if (ev.final) t.input = ev.input || {};
+    if (ev.final) {
+      t.input = ev.input || {};
+      t.final = true;
+      t.partialJson = undefined;
+    } else if (!t.final && (ev.partialJson || Object.keys(ev.input || {}).length) && CL.display && CL.display.showAllActivity()) {
+      // A redrawn running tool already holds the input streamed so far (replay-log.js folds `toolInput` into it).
+      t.input = ev.input || {};
+      t.partialJson = ev.partialJson;
+    }
+    if (ev.elapsedSeconds !== undefined) setElapsed(t, ev.elapsedSeconds);
     // A command that was started in the background has nothing left to move.
     if (ev.final && t.input.run_in_background === true) t.node.querySelector('.tool-bg')?.remove();
     renderTool(t);
@@ -244,12 +268,38 @@
     currentTurn().append(el('div', { class: 'tl tl-error' }, el('div', { class: 'error-box', dir: 'auto', text }), retryButton()));
   }
 
+  // An activity row goes into the running turn; with none, it stands in the thread on its own, so it
+  // never opens an empty turn (heading, spacing, the welcome text) while the setting hides it.
+  function addActivity(ev) {
+    const node = CL.activity.render(ev);
+    if (turn) turn.append(node);
+    else place(node);
+  }
+
+  // Input still being streamed (best effort): the row follows it, collapsed as before. Only while
+  // the setting is on (off = the row looks as it always did); the final input replaces it.
+  function onToolInput(ev) {
+    const t = tools.get(ev.id);
+    if (!t || t.final || !(CL.display && CL.display.showAllActivity())) return;
+    t.input = ev.input || {};
+    t.partialJson = ev.partialJson;
+    renderTool(t);
+  }
+
+  function onToolProgress(ev) {
+    const t = tools.get(ev.toolUseId);
+    if (t) setElapsed(t, ev.elapsedSeconds);
+  }
+
   function onResult(ev) {
     for (const t of tools.values()) if (t.node.classList.contains('running')) setToolState(t, 'denied');
     if (ev.isError && ev.errorText) addError(ev.errorText);
     const line = formatResult(ev);
     if (ev.interrupted) currentTurn().append(el('div', { class: 'result-line', text: `■ הופסק${line ? ` · ${line}` : ''}` }));
     else if (line && turn) turn.append(el('div', { class: `result-line${ev.isError ? ' err' : ''}`, text: `${ev.isError ? '✕' : '✓'} ${line}` }));
+    // Turn count, how it ended and denied tools: an expandable part, hidden with the activity rows.
+    const details = CL.displayLogic.resultDetails(ev);
+    if (details.length && turn) turn.append(CL.activity.resultDetails(details));
     endTurn();
   }
 
@@ -271,6 +321,9 @@
         case 'block': onBlock(ev); break;
         case 'tool': onTool(ev); break;
         case 'toolResult': onToolResult(ev); break;
+        case 'toolInput': onToolInput(ev); break;
+        case 'toolProgress': onToolProgress(ev); break;
+        case 'activity': addActivity(ev); break;
         case 'user': addUser(ev.text); break;
         case 'result': onResult(ev); break;
         default: break;

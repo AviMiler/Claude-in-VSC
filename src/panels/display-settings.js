@@ -40,6 +40,7 @@ function readDisplay(get) {
     collapseUserMessageLines: sanitizeLines(get('collapseUserMessageLines')),
     chatFontSize: sanitizeFontSize(get('chatFontSize')),
     codeFontSize: sanitizeFontSize(get('codeFontSize')),
+    showAllActivity: get('showAllActivity') !== false,
   };
 }
 

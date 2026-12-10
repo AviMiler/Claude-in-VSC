@@ -49,7 +49,7 @@
   }
 
   function result() {
-    toWebview({ type: 'events', events: [{ kind: 'result', isError: false, durationMs: 8421, inputTokens: 18400, outputTokens: 912 }] });
+    toWebview({ type: 'events', events: [{ kind: 'result', isError: false, durationMs: 8421, inputTokens: 18400, outputTokens: 912, subtype: 'success', numTurns: 3, permissionDenials: ['Bash'] }] });
   }
 
   function turn(text) {
@@ -57,7 +57,11 @@
     toWebview({ type: 'events', events: [{ kind: 'block', key: `${m}:t`, blockType: 'thinking', text: 'צריך לקרוא קודם את הקובץ ואז להציע שינוי.' }] });
     later(300, () => {
       toWebview({ type: 'events', events: [
-        { kind: 'tool', key: `${m}:1`, id: `${m}-read`, name: 'Read', input: { file_path: 'C:\\proj\\src\\cli\\process.js' }, final: true },
+        { kind: 'tool', key: `${m}:1`, id: `${m}-read`, name: 'Read', input: { file_path: 'C:\\proj\\src\\cli\\process.js' }, final: true, elapsedSeconds: 2 },
+        // "Show all CLI activity" rows (src/panels/activity-events.js shapes).
+        { kind: 'activity', variant: 'hook', title: 'הוק הסתיים', tag: 'PreToolUse:Read', fields: [{ label: 'outcome', value: 'success' }, { label: 'exit code', value: '0' }], text: 'stdout:\nok' },
+        { kind: 'activity', variant: 'retry', title: 'ניסיון חוזר ל-API', preview: '1/10 · 2 שנ׳ · overloaded', level: 'warn', fields: [{ label: 'status', value: '529' }] },
+        { kind: 'activity', variant: 'generic', title: 'אירוע CLI', tag: 'system/files_persisted', json: '{\n  "type": "system",\n  "subtype": "files_persisted"\n}' },
       ] });
       later(400, () => {
         toWebview({ type: 'events', events: [{ kind: 'toolResult', toolUseId: `${m}-read`, text: "1\tconst { spawn } = require('child_process');\n2\t// ...", isError: false }] });

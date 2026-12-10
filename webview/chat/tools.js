@@ -119,8 +119,11 @@
     return el('pre', { class: 'tool-pre', text: JSON.stringify(i, null, 2) });
   }
 
-  function body(name, input, result) {
-    const parts = [section('קלט', inputView(name, input))];
+  // `partialJson`: the raw input text while it is still streaming and could not be read as JSON.
+  function body(name, input, result, partialJson) {
+    const parts = [partialJson
+      ? section('קלט (בהקלדה)', el('pre', { class: 'tool-pre', text: truncate(partialJson, RESULT_MAX) }))
+      : section('קלט', inputView(name, input))];
     if (result) {
       const text = result.text.length > RESULT_MAX ? `${result.text.slice(0, RESULT_MAX)}\n…` : result.text;
       parts.push(section(result.isError ? 'שגיאה' : 'תוצאה', el('pre', { class: `tool-pre${result.isError ? ' err' : ''}`, text: text || '(ריק)' })));

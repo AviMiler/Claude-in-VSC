@@ -8,7 +8,7 @@ const { mergeEnv } = require('../cli/env');
 const { initializePayload } = require('../mcp/nav-guidance');
 const { workspaceCwd } = require('../util/workspace');
 const { buildArgs, initialPermissionMode } = require('../cli/args');
-const { createStreamTranslator } = require('./event-translator');
+const { createStreamTranslator, failureLogLine } = require('./event-translator');
 const replayLog = require('./replay-log');
 const transcripts = require('../history/transcripts');
 const mentions = require('./mentions');
@@ -252,7 +252,9 @@ class Conversation {
       env: { ...mergeEnv(process.env, environmentVariables), ...checkpoints.CHECKPOINT_ENV },
       log: (t, tag, level) => this.logLine(t, tag, level),
     });
-    const translate = createStreamTranslator();
+    const translate = createStreamTranslator({
+      onError: (err, msg) => this.services.logger.warn('stream', failureLogLine(err, msg)),
+    });
     this.proc = proc;
     announceWindow(this, this.launch.real); // N1: the user's window differs from the model's known real one
     // Background tasks live in the CLI process; a new process starts with none.

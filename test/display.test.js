@@ -16,6 +16,7 @@ test('readDisplay applies the plan defaults', () => {
     collapseUserMessageLines: 8,
     chatFontSize: 0,
     codeFontSize: 0,
+    showAllActivity: true,
   });
 });
 
@@ -26,6 +27,14 @@ test('readDisplay takes explicit values and rejects bad ones', () => {
   assert.strictEqual(out.colorMode, 'daltonized');
   assert.strictEqual(out.prefersReducedMotion, false);
   assert.strictEqual(readDisplay(fromMap({ colorMode: 'neon' })).colorMode, 'default');
+});
+
+test('showAllActivity is on unless the setting is exactly false', () => {
+  const f = (v) => readDisplay(fromMap({ showAllActivity: v })).showAllActivity;
+  assert.strictEqual(f(undefined), true);
+  assert.strictEqual(f(true), true);
+  assert.strictEqual(f('no'), true);
+  assert.strictEqual(f(false), false);
 });
 
 test('font sizes: 8-32 accepted (rounded to .5), anything else means follow VS Code', () => {
@@ -75,4 +84,34 @@ test('sanitizeLines keeps whole numbers 0-200, otherwise 8', () => {
   assert.strictEqual(sanitizeLines('5'), 8);
   assert.strictEqual(sanitizeLines(undefined), 8);
   assert.strictEqual(readDisplay(() => undefined).collapseUserMessageLines, 8);
+});
+
+test('elapsedText: seconds under a minute, then minutes and seconds', () => {
+  assert.strictEqual(d.elapsedText(0), '0 שנ׳');
+  assert.strictEqual(d.elapsedText(7.4), '7 שנ׳');
+  assert.strictEqual(d.elapsedText(59.6), '1:00 דק׳');
+  assert.strictEqual(d.elapsedText(125), '2:05 דק׳');
+  for (const bad of [-1, NaN, Infinity, '5', null, undefined]) assert.strictEqual(d.elapsedText(bad), '');
+});
+
+test('resultDetails lists turns, a non-success ending and denied tools; nothing for a plain result', () => {
+  assert.deepStrictEqual(d.resultDetails({ kind: 'result', subtype: 'success', durationMs: 5 }), []);
+  assert.deepStrictEqual(
+    d.resultDetails({ kind: 'result', subtype: 'error_max_turns', numTurns: 12, permissionDenials: ['Bash', 'Edit'] }),
+    [{ label: 'סבבים', value: '12' }, { label: 'סוג סיום', value: 'error_max_turns' }, { label: 'כלים שנדחו', value: 'Bash, Edit' }],
+  );
+  assert.deepStrictEqual(d.resultDetails({ kind: 'result', numTurns: 1, subtype: 'success' }), [{ label: 'סבבים', value: '1' }]);
+  assert.deepStrictEqual(d.resultDetails(null), []);
+});
+
+test('package.json declares claudeLocal.showAllActivity as a boolean that defaults to true', () => {
+  const props = require('../package.json').contributes.configuration.properties || {};
+  const cfg = Array.isArray(require('../package.json').contributes.configuration)
+    ? Object.assign({}, ...require('../package.json').contributes.configuration.map((c) => c.properties))
+    : props;
+  const entry = cfg['claudeLocal.showAllActivity'];
+  assert.ok(entry, 'the setting is declared');
+  assert.strictEqual(entry.type, 'boolean');
+  assert.strictEqual(entry.default, true);
+  assert.ok(/[֐-׿]/.test(entry.markdownDescription || entry.description || ''), 'Hebrew description');
 });

@@ -167,3 +167,27 @@ test('opening a past session focuses it when open, or loads it into an empty con
     host.dispose();
   }
 });
+
+test('activity rows, a tool\'s elapsed time and the result details survive a hidden conversation and come back on restore', async () => {
+  const { host, send, posted } = setup();
+  try {
+    const first = host.current;
+    await until(() => first.sessionId);
+    send({ type: 'send', text: 'show activity' });
+    send({ type: 'newConversation', ui: { draft: '', queue: [] } });
+    await until(() => !first.busy, 20000);
+    send({ type: 'switchConversation', id: first.id, ui: { draft: '', queue: [] } });
+    const restore = posted.filter((m) => m.type === 'restore').pop();
+    const evs = restore.items.filter((i) => i.ev).map((i) => i.ev);
+    const rows = evs.filter((e) => e.kind === 'activity');
+    assert.deepStrictEqual(rows.map((r) => r.variant), ['session', 'hook', 'hook', 'compact', 'retry', 'toolSummary', 'local', 'rateLimit', 'generic']);
+    const tool = evs.find((e) => e.kind === 'tool');
+    assert.strictEqual(tool.final, true);
+    assert.deepStrictEqual(tool.input, { command: 'echo streaming input' });
+    assert.strictEqual(tool.elapsedSeconds, 3);
+    assert.strictEqual(evs.find((e) => e.kind === 'result').numTurns, 1);
+    assert.strictEqual(evs.some((e) => e.kind === 'toolProgress' || e.kind === 'toolInput'), false, 'folded into the tool item');
+  } finally {
+    host.dispose();
+  }
+});

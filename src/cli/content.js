@@ -82,4 +82,4 @@ function userTextFromEntry(content) {
   return texts.join('\n\n');
 }
 
-module.exports = { toolResultEvents, userTextFromEntry, isInjectedText, stripLegacyContext };
+module.exports = { toolResultEvents, userTextFromEntry, isInjectedText, stripLegacyContext, commandText };

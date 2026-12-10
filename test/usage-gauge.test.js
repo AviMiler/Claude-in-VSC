@@ -329,6 +329,8 @@ test('isMidTurnEvent: completed blocks, final tools and tool results only', () =
   assert.strictEqual(isMidTurnEvent({ kind: 'delta' }), false);
   assert.strictEqual(isMidTurnEvent({ kind: 'status' }), false);
   assert.strictEqual(isMidTurnEvent(null), false);
+  // The activity events (streamed tool input, elapsed time, process rows) never refresh the gauge.
+  for (const kind of ['toolInput', 'toolProgress', 'activity']) assert.strictEqual(isMidTurnEvent({ kind }), false, kind);
 });
 
 function fakeClock() {

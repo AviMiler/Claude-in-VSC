@@ -1,0 +1,49 @@
+/* "Show all CLI activity" rows (activity.js): collapsed lines for what the CLI reports about its process.
+   Colours come only from the VS Code theme variables (chat.css tokens). */
+.tl-activity { font-size: 12px; color: var(--cl-muted); }
+.act-details > summary.act-head, .act-head:not(summary) { cursor: default; }
+.act-details > summary.act-head { cursor: pointer; list-style: none; user-select: none; }
+.act-details > summary::-webkit-details-marker { display: none; }
+.act-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.act-details > summary::before { content: "›"; flex: none; transition: transform .1s; }
+.act-details[open] > summary::before { transform: rotate(90deg); }
+.act-title { flex: none; font-weight: 600; }
+.act-tag {
+  flex: none; padding: 0 6px;
+  border: 1px solid var(--cl-subtle-border); border-radius: var(--cl-radius-s);
+  background: var(--cl-code-bg);
+  font-family: var(--cl-mono); font-size: 11px;
+  unicode-bidi: isolate;
+}
+.act-preview {
+  min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font-family: var(--cl-mono); font-size: var(--cl-mono-size);
+  unicode-bidi: isolate;
+}
+.act-warn { color: var(--cl-warn); }
+.act-error { color: var(--cl-err); }
+.act-body {
+  margin-top: 4px;
+  border: 1px solid var(--cl-subtle-border); border-radius: var(--cl-radius);
+  background: var(--cl-surface); color: var(--cl-fg);
+  overflow: hidden;
+}
+.act-fields { padding: 6px 10px; display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; }
+.act-field { display: contents; }
+.act-label { color: var(--cl-muted); }
+.act-value { font-family: var(--cl-mono); font-size: var(--cl-mono-size); overflow-wrap: anywhere; text-align: start; }
+.act-pre {
+  margin: 0; padding: 6px 10px; max-height: 320px; overflow: auto;
+  font-family: var(--cl-mono); font-size: var(--cl-mono-size); line-height: 1.45;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.act-fields + .act-pre, .act-pre + .act-pre { border-top: 1px solid var(--cl-subtle-border); }
+.act-json { direction: ltr; text-align: left; }
+.act-result { padding-inline-start: 20px; margin-top: -2px; }
+/* Elapsed time of a running tool, in its row head. */
+.tool-elapsed { flex: none; color: var(--cl-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+/* The setting is off: the rows and the elapsed time are drawn but hidden, so toggling needs no redraw. */
+body[data-no-activity] .act-only { display: none; }
+/* ...and the timeline line of the last visible row stops where it did before the hidden rows existed. */
+body[data-no-activity] .turn > .tl:not(:has(~ :not(.act-only)))::after { display: none; }
+@media (max-width: 420px) { .act-result { padding-inline-start: 16px; } }

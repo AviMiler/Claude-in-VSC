@@ -31,6 +31,7 @@ body:not([data-timestamps]) .msg-heading {
    running (its name and summary). */
 body[data-focus] .tl-tool:not(.running):not(.tl-todo),
 body[data-focus] .tl-thinking,
+body[data-focus] .tl-activity,
 body[data-focus] .result-line,
 body[data-focus] .turn-actions { display: none; }
 
