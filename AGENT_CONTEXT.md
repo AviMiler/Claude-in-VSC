@@ -30,7 +30,7 @@ Pick model and effort per task/subagent by real difficulty: trivial edits → Ha
 - **Split big work** into short agents (build, then docs), not one agent past 200k tokens.
 
 ## Last changes (newest first; details in CHANGELOG.md)
-- 2026-12-10 Activity rows: every CLI event as collapsed thread rows, `showAllActivity` default on; field names guessed (`DEPENDENCIES.md` 48); unit + preview only.
+- 2026-12-10 Activity rows: every CLI event as collapsed thread rows, `showAllActivity` default on; fields checked vs SDK types + binary (`DEPENDENCIES.md` 48); unit + preview only.
 - 2026-12-09 A-4: commit id stamped into the vsix, shown in the log's first line; unit only.
 - 2026-12-08 CRLF fix: block review and R-2 work in LF like the CLI Edit (`DEPENDENCIES.md` 22b); unit only.
 - 2026-12-08 M-4: `/output-style` picker (restart with `outputStyle` in `--settings` + `--resume`); unit only.
@@ -38,7 +38,7 @@ Pick model and effort per task/subagent by real difficulty: trivial edits → Ha
 
 ## Next steps (detail: `PLAN.md`, `spec.md` "Verification status", `dev/must-check.txt`)
 - **Next (user 2026-12-09, `PLAN.md` section 11):** one probe file for compaction progress in stream-json (`FUTURE_FEATURES.md` 7) and the autocompact buffer (4.1g).
-- Activity rows: user checks rows for a tool turn, a hook, `/compact`, a local command; capture real lines for `DEPENDENCIES.md` 48; decide if error rows show with the setting off; `onError` wiring untested.
+- Activity rows: user checks rows for a tool turn, a hook, `/compact`, a local command; decide if error rows show with the setting off; `onError` wiring untested.
 - User checks the build id in the log's first line (`python dev/build-vsix.py`, install the vsix).
 - User runs real-VS-Code checks: R-1, R-2 (`spec.md` "Verification status"), window per model, L-1 (`dev/must-check.txt` 7.6.2) M-3 (6.4), and the CRLF fix (multi-line Edit on a CRLF file: review opens, partial and R-2 approvals land, CRLF kept).
 - Real-CLI gauge check: a tool-using turn must step the gauge up between tool uses, else drop 6.2; opening the card must refresh it (6.1; `FUTURE_FEATURES.md` 6).

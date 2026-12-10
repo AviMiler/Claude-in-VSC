@@ -5,7 +5,7 @@ Newest first. Each entry: what changed + why. Dates are commit dates. "Verified"
 Older entries: CHANGELOG-archive.md.
 
 ## 2026-12-10 (show all CLI activity)
-- Thread rows for every CLI event (hooks, retries, compaction, local output, tool progress, live tool input, generic JSON row), setting `showAllActivity` on by default. Field names guessed (`DEPENDENCIES.md` 48); unit and preview only.
+- Thread rows for every CLI event, setting `showAllActivity` on by default. Field names then checked against SDK 0.3.246 types and the 2.1.246 binary (`DEPENDENCIES.md` 48): fixed `api_retry`, user-line flags, added 13 system rows; unit and preview only.
 
 ## 2026-12-09 (A-4: build id in the log)
 - `dev/build-vsix.py` stamps the commit id (`-dirty` if tracked files changed) into the vsix only; the log's first line is now `[settings] activated (build <id|dev>, VS Code X)`. Extended the Python packager, not a new npm script (`DECISIONS.md`). Unit-tested only (564/564).

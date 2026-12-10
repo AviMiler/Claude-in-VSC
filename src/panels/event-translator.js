@@ -23,6 +23,9 @@
 //   - `keep_alive` and every `control_*` line: the control protocol handles them (src/cli/process.js);
 //   - `system` lines of TASK_SUBTYPES (task_started, task_progress, task_updated, task_notification,
 //     background_tasks_changed): owned by the task bars and agent cards (src/background, src/agents);
+//   - `system/thinking_tokens` (repeats the streamed thinking, fires often) and `system/session_state_changed`
+//     (never enabled by us; it would only repeat the busy state);
+//   - `tool_progress` with a missing or zero `elapsed_time_seconds` (REPL and api-retry lines; heartbeats carry the time);
 //   - `system/status` without a status text, and `<synthetic>` assistant messages (the `result` repeats them);
 //   - stream events NOISE_STREAM_EVENTS (message_start/stop/delta, content_block_stop, ping) and the
 //     `signature_delta` delta; text/thinking/input_json deltas are shown by their own events.
@@ -230,7 +233,7 @@ function createStreamTranslator(opts) {
 
   function onToolProgress(msg) {
     const seconds = msg.elapsed_time_seconds;
-    if (typeof msg.tool_use_id !== 'string' || typeof seconds !== 'number' || !Number.isFinite(seconds)) return [];
+    if (typeof msg.tool_use_id !== 'string' || typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds === 0) return [];
     return [{ kind: 'toolProgress', toolUseId: msg.tool_use_id, elapsedSeconds: seconds }];
   }
 

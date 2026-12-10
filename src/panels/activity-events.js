@@ -1,67 +1,25 @@
 // Builds the "activity" UI events: one-line rows for what the CLI reports about its own process
 // (session start, compaction, hooks, API retries, local command output, rate limits, auth, tool
 // summaries) and a generic row for any line nothing else shows. Pure: no vscode, never throws.
-// Field names are read defensively (most are not verified against CLI 2.1.246, see spec.md).
+// Field names from @anthropic-ai/claude-agent-sdk 0.3.246 (claudeCodeVersion 2.1.246) types and the 2.1.246 binary;
+// read defensively.
 //
 // UI event: {kind:'activity', variant, title, preview?, tag?, fields?, text?, json?, level?}
 //   variant  'session'|'compact'|'hook'|'retry'|'local'|'notice'|'rateLimit'|'auth'|'toolSummary'|'generic'
+//            ('notice' also carries the dedicated system rows of ./system-activity-rows.js, prompt_suggestion,
+//            conversation_reset and the CLI's synthetic user text)
 //   title    Hebrew one-line label; preview: short LTR-safe hint beside it; tag: LTR chip (type/subtype)
 //   fields   [{label, value}] shown as LTR pairs; text: free text (dir auto); json: pretty JSON (LTR)
 //   level    'warn'|'error' tints the row; absent = neutral
 
 const { isInjectedText, commandText } = require('../cli/content');
+const { str, isObj, preview, fieldList, row, cut, prettyJson } = require('./activity-helpers');
+const { dedicatedSystemRow } = require('./system-activity-rows');
 
-const TEXT_MAX = 20000;
-const PREVIEW_MAX = 120;
 const TASK_SUBTYPES = new Set(['task_started', 'task_progress', 'task_updated', 'task_notification', 'background_tasks_changed']);
+// Never a row: the thinking text is already streamed; session_state_changed is not enabled and would repeat the busy state.
+const SILENT_SUBTYPES = new Set(['thinking_tokens', 'session_state_changed']);
 const HOOK_TITLES = { hook_started: 'הוק התחיל', hook_progress: 'התקדמות הוק', hook_response: 'הוק הסתיים' };
-
-// Scalar value as text; '' for anything else. (v: unknown) -> string
-function str(v) {
-  return typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : '';
-}
-
-function isObj(v) {
-  return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
-}
-
-// First non-empty line, cut for the collapsed row. (text: string) -> string
-function preview(text) {
-  const line = String(text || '').split('\n').find((l) => l.trim()) || '';
-  return line.length > PREVIEW_MAX ? `${line.slice(0, PREVIEW_MAX)}…` : line.trim();
-}
-
-// [[label, value]] -> [{label, value}] without the empty values.
-function fieldList(pairs) {
-  return pairs.map(([label, value]) => ({ label, value: str(value) })).filter((f) => f.value !== '');
-}
-
-// Every scalar member of an object as a field. (obj: unknown) -> [{label, value}]
-function scalarFields(obj) {
-  return isObj(obj) ? fieldList(Object.entries(obj)) : [];
-}
-
-// Builds the event, leaving out empty optional parts. (variant, title, extra?) -> event
-function row(variant, title, extra) {
-  const ev = { kind: 'activity', variant, title };
-  for (const [k, v] of Object.entries(extra || {})) {
-    if (v === undefined || v === '' || (Array.isArray(v) && !v.length)) continue;
-    ev[k] = v;
-  }
-  return ev;
-}
-
-// Cuts long text at TEXT_MAX with a note of how much was left out. (text: string) -> string
-function cut(text) {
-  return text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX)}\n… (נחתך: ${text.length - TEXT_MAX} תווים)` : text;
-}
-
-// Pretty JSON of any value, cut like any long text. (v: unknown) -> string
-function prettyJson(v) {
-  let text;
-  try { text = JSON.stringify(v, null, 2); } catch { text = undefined; }
-  return typeof text === 'string' ? cut(text) : '(לא ניתן להציג)';
-}
 
 // The row for a line the translator itself failed on: the user sees that something was lost.
 // (err: unknown, msg: object, tag: string) -> event
@@ -107,7 +65,7 @@ function hookRow(msg) {
 }
 
 function retryRow(msg) {
-  const err = isObj(msg.error) ? str(msg.error.message) : str(msg.error);
+  const err = str(msg.error);
   const seconds = typeof msg.retry_delay_ms === 'number' ? `${Number((msg.retry_delay_ms / 1000).toFixed(1))} שנ׳` : '';
   const attempt = str(msg.attempt) ? `${str(msg.attempt)}${str(msg.max_retries) ? `/${str(msg.max_retries)}` : ''}` : '';
   return row('retry', 'ניסיון חוזר ל-API', {
@@ -118,24 +76,25 @@ function retryRow(msg) {
 }
 
 function compactRow(msg) {
-  const meta = isObj(msg.compact_metadata) ? msg.compact_metadata : msg;
+  const meta = isObj(msg.compact_metadata) ? msg.compact_metadata : {};
   const trigger = str(meta.trigger);
   const tokens = str(meta.pre_tokens);
   return row('compact', 'כיווץ השיחה', {
     preview: [trigger, tokens].filter(Boolean).join(' · '),
-    fields: fieldList([['trigger', trigger], ['pre_tokens', tokens]]),
+    fields: fieldList([['trigger', trigger], ['pre_tokens', tokens], ['post_tokens', meta.post_tokens], ['duration_ms', meta.duration_ms]]),
   });
 }
 
 // A `system` line other than init/status. Returns [] for the lines other features own.
 function systemRows(msg) {
   const sub = str(msg.subtype);
-  if (TASK_SUBTYPES.has(sub)) return [];
+  if (TASK_SUBTYPES.has(sub) || SILENT_SUBTYPES.has(sub)) return [];
   if (sub === 'compact_boundary') return [compactRow(msg)];
   if (HOOK_TITLES[sub]) return [hookRow(msg)];
   if (sub === 'api_retry') return [retryRow(msg)];
   if (sub === 'local_command_output') return [row('local', 'פלט פקודה מקומית', { text: cut(str(msg.content)), preview: preview(str(msg.content)) })];
-  return [genericRow(msg, sub ? `system/${sub}` : 'system')];
+  const dedicated = dedicatedSystemRow(sub, msg);
+  return [dedicated || genericRow(msg, sub ? `system/${sub}` : 'system')];
 }
 
 // Top-level types that are rows of their own. Returns null for a type that is not one of them.
@@ -151,8 +110,9 @@ function topLevelRows(msg) {
       const status = str(info.status);
       return [row('rateLimit', 'מגבלת קצב', {
         preview: status,
-        fields: scalarFields(info),
-        level: status && !/^allowed$/i.test(status) ? 'warn' : undefined,
+        fields: fieldList([['status', status], ['rateLimitType', info.rateLimitType], ['utilization', info.utilization],
+          ['resetsAt', info.resetsAt], ['overageStatus', info.overageStatus]]),
+        level: status === 'rejected' ? 'error' : status === 'allowed_warning' ? 'warn' : undefined,
       })];
     }
     case 'auth_status': {
@@ -164,22 +124,24 @@ function topLevelRows(msg) {
         level: error ? 'error' : undefined,
       })];
     }
+    case 'prompt_suggestion': {
+      const text = str(msg.suggestion);
+      return [row('notice', 'הצעה להמשך', { text: cut(text), preview: preview(text) })];
+    }
+    case 'conversation_reset':
+      return [row('notice', 'השיחה אופסה', { fields: fieldList([['new_conversation_id', msg.new_conversation_id]]) })];
     default:
       return null;
   }
 }
 
-// What a `user` line says beyond its tool results: local command output, the command's own name,
-// the compaction summary and CLI-inserted (meta) text. The user's typed text and the injected
+// What a `user` line says beyond its tool results: local command output and the CLI's synthetic text
+// (`isSynthetic`: meta text, transcript-only text and the compaction summary look the same on the stream). The user's typed text and the injected
 // editor context / reminders are never rows. (msg) -> events
 function userRows(msg) {
   const content = msg.message && msg.message.content;
   const texts = typeof content === 'string' ? [content]
     : Array.isArray(content) ? content.filter((b) => isObj(b) && b.type === 'text' && typeof b.text === 'string').map((b) => b.text) : [];
-  if (msg.isCompactSummary === true && texts.length) {
-    const text = texts.join('\n\n');
-    return [row('compact', 'סיכום הכיווץ', { text: cut(text), preview: preview(text) })];
-  }
   const out = [];
   for (const text of texts) {
     const local = /^\s*<local-command-(stdout|stderr)>([\s\S]*?)(?:<\/local-command-\1>|$)/.exec(text);
@@ -187,9 +149,9 @@ function userRows(msg) {
     if (local) {
       const body = local[2].trim();
       if (body) out.push(row('local', 'פלט פקודה מקומית', { text: cut(body), preview: preview(body), level: local[1] === 'stderr' ? 'error' : undefined }));
-    } else if (!command && !isInjectedText(text) && msg.isMeta === true && text.trim()) {
+    } else if (!command && !isInjectedText(text) && msg.isSynthetic === true && text.trim()) {
       // A command's own echo (<command-name>) is not a row: it repeats the user's bubble.
-      out.push(row('notice', 'הודעת CLI', { text: cut(text), preview: preview(text) }));
+      out.push(row('notice', 'הודעה פנימית של ה-CLI', { text: cut(text), preview: preview(text) }));
     }
   }
   return out;

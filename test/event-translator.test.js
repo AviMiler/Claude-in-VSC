@@ -118,6 +118,11 @@ test('compact_boundary: Hebrew row with trigger and token count', () => {
   assert.strictEqual(field(row, 'trigger').value, 'auto');
   assert.strictEqual(field(row, 'pre_tokens').value, '150000');
   assert.strictEqual(row.preview, 'auto · 150000');
+  const [full] = t(sys('compact_boundary', { compact_metadata: { trigger: 'manual', pre_tokens: 9, post_tokens: 3, duration_ms: 1200 } }));
+  assert.strictEqual(field(full, 'post_tokens').value, '3');
+  assert.strictEqual(field(full, 'duration_ms').value, '1200');
+  // The type nests the metadata: top-level fields are not read.
+  assert.strictEqual(field(t(sys('compact_boundary', { trigger: 'auto', pre_tokens: 5 }))[0], 'trigger'), undefined);
   // No metadata at all: still a row.
   assert.strictEqual(t(sys('compact_boundary', {}))[0].title, 'כיווץ השיחה');
 });
@@ -150,6 +155,8 @@ test('api_retry shows attempt, delay and error; local_command_output shows its c
   assert.strictEqual(retry.level, 'warn');
   assert.strictEqual(retry.preview, '2/10 · 4 שנ׳ · overloaded');
   assert.strictEqual(field(retry, 'status').value, '529');
+  const [objErr] = t(sys('api_retry', { attempt: 1, error: { message: 'x' } }));
+  assert.strictEqual(field(objErr, 'error'), undefined);
   const [local] = t(sys('local_command_output', { content: 'Context: 12%' }));
   assert.strictEqual(local.variant, 'local');
   assert.strictEqual(local.title, 'פלט פקודה מקומית');
@@ -158,11 +165,11 @@ test('api_retry shows attempt, delay and error; local_command_output shows its c
 
 test('an unknown system subtype becomes a generic row with pretty JSON', () => {
   const t = createStreamTranslator();
-  const [row] = t(sys('files_persisted', { files: ['a'] }));
+  const [row] = t(sys('brand_new_subtype', { files: ['a'] }));
   assert.strictEqual(row.variant, 'generic');
   assert.strictEqual(row.title, 'אירוע CLI');
-  assert.strictEqual(row.tag, 'system/files_persisted');
-  assert.deepStrictEqual(JSON.parse(row.json), { type: 'system', subtype: 'files_persisted', session_id: 's', files: ['a'] });
+  assert.strictEqual(row.tag, 'system/brand_new_subtype');
+  assert.deepStrictEqual(JSON.parse(row.json), { type: 'system', subtype: 'brand_new_subtype', session_id: 's', files: ['a'] });
   assert.ok(row.json.includes('\n'));
 });
 
@@ -186,6 +193,13 @@ test('top-level types: tool_use_summary, rate_limit_event, auth_status and unkno
   assert.strictEqual(rate.title, 'מגבלת קצב');
   assert.strictEqual(field(rate, 'status').value, 'allowed_warning');
   assert.strictEqual(rate.level, 'warn');
+  assert.strictEqual(field(rate, 'resetsAt').value, '1700000000');
+  assert.strictEqual(field(rate, 'rateLimitType').value, 'five_hour');
+  const info = (status, extra) => t({ type: 'rate_limit_event', rate_limit_info: { status, ...extra } })[0];
+  assert.strictEqual(info('allowed').level, undefined);
+  assert.strictEqual(info('rejected', { utilization: 1, overageStatus: 'rejected' }).level, 'error');
+  assert.strictEqual(field(info('rejected', { utilization: 1, overageStatus: 'rejected' }), 'utilization').value, '1');
+  assert.strictEqual(field(info('rejected', { overageStatus: 'allowed' }), 'overageStatus').value, 'allowed');
   const [auth] = t({ type: 'auth_status', isAuthenticating: false, output: ['visit url'], error: 'denied' });
   assert.strictEqual(auth.variant, 'auth');
   assert.strictEqual(auth.title, 'אימות');
@@ -201,6 +215,10 @@ test('tool_progress becomes an elapsed time for the tool row, with no row of its
   assert.deepStrictEqual(t({ type: 'tool_progress', tool_use_id: 'tu', tool_name: 'Bash', elapsed_time_seconds: 7.4 }),
     [{ kind: 'toolProgress', toolUseId: 'tu', elapsedSeconds: 7.4 }]);
   assert.deepStrictEqual(t({ type: 'tool_progress', tool_name: 'Bash' }), []); // no id to attach to
+  // REPL and api-retry lines carry 0 or nothing: they must not reset the shown time.
+  assert.deepStrictEqual(t({ type: 'tool_progress', tool_use_id: 'tu', elapsed_time_seconds: 0 }), []);
+  assert.deepStrictEqual(t({ type: 'tool_progress', tool_use_id: 'tu' }), []);
+  assert.strictEqual(t({ type: 'tool_progress', tool_use_id: 'tu', heartbeat: true, elapsed_time_seconds: 12 })[0].elapsedSeconds, 12);
 });
 
 test('noise is never a row: keep-alive, control lines, stream bookkeeping, signatures, sub-agent traffic', () => {
@@ -377,12 +395,15 @@ test('user lines from the CLI: local command output, compaction summary, meta te
   assert.deepStrictEqual(t(user('<command-name>/compact</command-name><command-args>keep tests</command-args>')), []);
   assert.deepStrictEqual(t(user('<command-message>compact</command-message>\n<command-name>/compact</command-name>')), []);
   // Also when marked meta (otherwise it would become a meta-text notice row).
-  assert.deepStrictEqual(t(user('<command-name>/compact</command-name>', { isMeta: true })), []);
-  const [sum] = t(user('Summary of the earlier conversation...', { isCompactSummary: true }));
-  assert.strictEqual(sum.variant, 'compact');
-  assert.strictEqual(sum.title, 'סיכום הכיווץ');
+  assert.deepStrictEqual(t(user('<command-name>/compact</command-name>', { isSynthetic: true })), []);
+  const [sum] = t(user('Summary of the earlier conversation...', { isSynthetic: true }));
+  assert.strictEqual(sum.variant, 'notice');
+  assert.strictEqual(sum.title, 'הודעה פנימית של ה-CLI');
   assert.strictEqual(sum.text, 'Summary of the earlier conversation...');
-  const [meta] = t(user([{ type: 'text', text: 'Base directory for this skill: /x' }], { isMeta: true }));
+  // isMeta / isCompactSummary never appear on the live stream: alone they make no row.
+  assert.deepStrictEqual(t(user('Base directory for this skill: /x', { isMeta: true })), []);
+  assert.deepStrictEqual(t(user('summary', { isCompactSummary: true })), []);
+  const [meta] = t(user([{ type: 'text', text: 'Base directory for this skill: /x' }], { isSynthetic: true }));
   assert.strictEqual(meta.variant, 'notice');
   assert.strictEqual(meta.text, 'Base directory for this skill: /x');
 });
@@ -392,13 +413,67 @@ test('user lines: the typed text, editor context and CLI reminders never become 
   const user = (content, extra) => ({ type: 'user', message: { role: 'user', content }, ...extra });
   assert.deepStrictEqual(t(user('fix the bug')), []);
   assert.deepStrictEqual(t(user([{ type: 'text', text: 'fix the bug' }], { isReplay: true })), []);
-  assert.deepStrictEqual(t(user('<ide_opened_file>a.js</ide_opened_file>', { isMeta: true })), []);
+  assert.deepStrictEqual(t(user('<ide_opened_file>a.js</ide_opened_file>', { isSynthetic: true })), []);
   assert.deepStrictEqual(t(user('<ide_diagnostics>x</ide_diagnostics>')), []);
-  assert.deepStrictEqual(t(user([{ type: 'text', text: '<system-reminder>r</system-reminder>' }], { isMeta: true })), []);
+  assert.deepStrictEqual(t(user([{ type: 'text', text: '<system-reminder>r</system-reminder>' }], { isSynthetic: true })), []);
   assert.deepStrictEqual(t(user('[Request interrupted by user]')), []);
   // A tool result next to a local command output: both.
   const both = t(user([{ type: 'tool_result', tool_use_id: 'a', content: 'ok' }, { type: 'text', text: '<local-command-stdout>o</local-command-stdout>' }]));
   assert.deepStrictEqual(both.map((e) => e.kind), ['toolResult', 'activity']);
+});
+
+test('known system subtypes get their own Hebrew rows', () => {
+  const t = createStreamTranslator();
+  const one = (subtype, extra) => t(sys(subtype, extra));
+  const [info] = one('informational', { content: 'hello', level: 'info' });
+  assert.deepStrictEqual([info.title, info.text, info.level], ['הודעת CLI', 'hello', undefined]);
+  assert.strictEqual(one('informational', { content: 'x', level: 'warning' })[0].level, 'warn');
+  for (const level of ['notice', 'suggestion']) assert.strictEqual(one('informational', { content: 'x', level })[0].level, undefined);
+  const [denied] = one('permission_denied', { tool_name: 'Bash', message: 'no', decision_reason: 'rule' });
+  assert.deepStrictEqual([denied.title, denied.tag, denied.text, denied.level, field(denied, 'decision_reason').value], ['הרשאה נדחתה', 'Bash', 'no', 'warn', 'rule']);
+  const [note] = one('notification', { text: 'hi', priority: 'high' });
+  assert.deepStrictEqual([note.title, note.text, field(note, 'priority').value], ['התראה', 'hi', 'high']);
+  const [fb] = one('model_refusal_fallback', { content: 'c', original_model: 'a', fallback_model: 'b', direction: 'retry' });
+  assert.deepStrictEqual([fb.title, fb.level, field(fb, 'original_model').value, field(fb, 'fallback_model').value, field(fb, 'direction').value, fb.text],
+    ['המודל סירב — מעבר למודל חלופי', 'warn', 'a', 'b', 'retry', 'c']);
+  const [nofb] = one('model_refusal_no_fallback', { content: 'c', original_model: 'a' });
+  assert.deepStrictEqual([nofb.title, nofb.level, field(nofb, 'original_model').value, nofb.text], ['המודל סירב', 'error', 'a', 'c']);
+  const [plug] = one('plugin_install', { status: 'failed', name: 'p', error: 'bad' });
+  assert.deepStrictEqual([plug.title, plug.preview, plug.level, plug.text], ['התקנת תוסף', 'failed p', 'error', 'bad']);
+  assert.strictEqual(one('plugin_install', { status: 'installed', name: 'p' })[0].level, undefined);
+  const [files] = one('files_persisted', { files: [{ filename: 'a', file_id: '1' }], failed: [{ filename: 'b', error: 'e1' }, { filename: 'c', error: 'e2' }] });
+  assert.deepStrictEqual([files.title, field(files, 'files').value, field(files, 'failed').value, files.text], ['קבצים נשמרו', '1', '2', 'b: e1\nc: e2']);
+  const [mem] = one('memory_recall', { mode: 'select', memories: [{ path: '/m/a.md', scope: 'team' }, { path: '/m/b.md', scope: 'personal' }] });
+  assert.deepStrictEqual([mem.title, field(mem, 'mode').value, mem.text], ['שליפת זיכרון', 'select', '/m/a.md (team)\n/m/b.md (personal)']);
+  const [mirror] = one('mirror_error', { error: 'oops' });
+  assert.deepStrictEqual([mirror.title, mirror.text, mirror.level], ['שגיאת שיקוף', 'oops', 'error']);
+  const [elic] = one('elicitation_complete', { mcp_server_name: 'srv' });
+  assert.deepStrictEqual([elic.title, field(elic, 'mcp_server_name').value], ['בקשת MCP הושלמה', 'srv']);
+  const [down] = one('worker_shutting_down', { reason: 'restart' });
+  assert.deepStrictEqual([down.title, down.text, down.level], ['התהליך נסגר', 'restart', 'warn']);
+  const [ctl] = one('control_request_progress', { status: 'api_retry', attempt: 2, max_retries: 5 });
+  assert.deepStrictEqual([ctl.title, ctl.level, field(ctl, 'status').value, field(ctl, 'attempt').value, field(ctl, 'max_retries').value], ['התקדמות בקשת בקרה', 'warn', 'api_retry', '2', '5']);
+  assert.strictEqual(one('control_request_progress', { status: 'started' })[0].level, undefined);
+  const [cmds] = one('commands_changed', { commands: [{}, {}, {}] });
+  assert.deepStrictEqual([cmds.title, field(cmds, 'commands').value], ['רשימת הפקודות עודכנה', '3']);
+  // Missing fields still give a row (never a generic one for a known subtype).
+  for (const sub of ['informational', 'permission_denied', 'notification', 'plugin_install', 'files_persisted', 'memory_recall', 'commands_changed']) {
+    assert.strictEqual(one(sub, {})[0].variant, 'notice', sub);
+  }
+});
+
+test('thinking_tokens and session_state_changed make no row', () => {
+  const t = createStreamTranslator();
+  assert.deepStrictEqual(t(sys('thinking_tokens', { estimated_tokens: 10, estimated_tokens_delta: 2 })), []);
+  assert.deepStrictEqual(t(sys('session_state_changed', { state: 'running' })), []);
+});
+
+test('prompt_suggestion and conversation_reset are rows of their own', () => {
+  const t = createStreamTranslator();
+  const [sug] = t({ type: 'prompt_suggestion', suggestion: 'run the tests' });
+  assert.deepStrictEqual([sug.variant, sug.title, sug.text], ['notice', 'הצעה להמשך', 'run the tests']);
+  const [reset] = t({ type: 'conversation_reset', new_conversation_id: 'abc' });
+  assert.deepStrictEqual([reset.title, field(reset, 'new_conversation_id').value], ['השיחה אופסה', 'abc']);
 });
 
 test('garbage lines never throw', () => {
@@ -412,7 +487,8 @@ test('garbage lines never throw', () => {
     { type: 'assistant', message: null }, { type: 'assistant', message: { content: [null, 5, { type: 'x' }] } },
     { type: 'user', message: { content: [null, 5, { type: 'text' }] } }, { type: 'user', message: null },
     { type: 'result' }, { type: 'result', permission_denials: 'x', num_turns: 'y' },
-    { type: 'rate_limit_event' }, { type: 'auth_status' }, { type: 'tool_use_summary' }, { type: 'tool_progress', tool_use_id: {} },
+    { type: 'rate_limit_event' }, { type: 'auth_status' }, { type: 'prompt_suggestion' }, { type: 'conversation_reset' },
+    sys('files_persisted', { files: 5, failed: [null, 5] }), sys('memory_recall', { memories: [null, 5] }), sys('informational', { content: {} }), { type: 'tool_use_summary' }, { type: 'tool_progress', tool_use_id: {} },
   ];
   for (const line of lines) assert.doesNotThrow(() => t(line), JSON.stringify(line));
   const circular = { type: 'weird' };
@@ -442,8 +518,11 @@ test('fake CLI "activity" scenario: every process line becomes the expected row 
   proc.kill();
 
   const kinds = (k) => events.filter((e) => e.kind === k);
-  assert.deepStrictEqual(activities(events).map((e) => e.variant), ['session', 'hook', 'hook', 'compact', 'retry', 'toolSummary', 'local', 'rateLimit', 'generic']);
-  assert.strictEqual(activities(events)[8].tag, 'fake_unknown_type');
+  assert.deepStrictEqual(activities(events).map((e) => e.variant), ['session', 'hook', 'hook', 'compact', 'retry', 'notice', 'notice', 'notice', 'toolSummary', 'local', 'rateLimit', 'generic']);
+  assert.strictEqual(activities(events)[11].tag, 'fake_unknown_type');
+  assert.deepStrictEqual(activities(events).slice(5, 8).map((e) => e.title), ['הודעת CLI', 'הרשאה נדחתה', 'הודעה פנימית של ה-CLI']);
+  assert.strictEqual(activities(events)[6].level, 'warn');
+  assert.strictEqual(activities(events)[10].level, 'warn'); // allowed_warning
   assert.strictEqual(kinds('toolInput').length >= 1, true);
   assert.deepStrictEqual(kinds('toolInput').pop().input, { command: 'echo streaming input' });
   assert.deepStrictEqual(kinds('toolProgress'), [{ kind: 'toolProgress', toolUseId: kinds('tool')[0].id, elapsedSeconds: 3 }]);
@@ -463,9 +542,8 @@ test('long text parts are cut at 20000 characters with the same note as the JSON
     t(sys('hook_response', { hook_name: 'h', stdout: big }))[0],
     t(sys('local_command_output', { content: big }))[0],
     t({ type: 'tool_use_summary', summary: big })[0],
-    t(user(big, { isCompactSummary: true }))[0],
-    t(user(`<local-command-stdout>${big}</local-command-stdout>`))[0],
-    t(user(big, { isMeta: true }))[0],
+        t(user(`<local-command-stdout>${big}</local-command-stdout>`))[0],
+    t(user(big, { isSynthetic: true }))[0],
   ];
   for (const row of rows) {
     assert.ok(row.text.length < 20100, row.variant);

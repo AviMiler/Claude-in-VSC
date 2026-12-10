@@ -6,9 +6,9 @@
 //   "edit"   -> fake Edit + Write calls (for /diff; nothing is written)
 //   "tasks"  -> TaskCreate / TaskUpdate calls (Claude's pinned task list)
 //   "background" -> a background Bash task (task_started / background_tasks_changed) until stop_task
-//   "activity" -> the process lines of "show all CLI activity": hook, compaction, API retry, a Bash call whose
+//   "activity" -> the process lines of "show all CLI activity": hook, compaction, API retry, informational and permission_denied rows, a synthetic user line, a Bash call whose
 //                 input streams (input_json_delta) with tool_progress, local command output, tool_use_summary,
-//                 rate_limit_event and an unknown line type (shapes follow the SDK docs, not a real capture)
+//                 rate_limit_event and an unknown line type (shapes follow the 2.1.246 SDK types, not a real capture)
 //   "agent"  -> a sub-agent call (Agent tool, task_* lines, inner Glob), for the agent cards
 //   "loop"   -> CronCreate, then one self-started turn after FAKE_CLAUDE_LOOP_MS (default 3000)
 //   "CronDelete ... id <id>" -> CronDelete (what the /loop bar's stop button sends)
@@ -177,16 +177,18 @@ async function agentScenario() {
   await streamText('הסוכן סיים.', 5);
 }
 
-// The process lines of the "activity" scenario (field names as the SDK documents them; not captured
-// from the real CLI 2.1.246, see spec.md).
+// The process lines of the "activity" scenario (shapes from the 2.1.246 SDK types; not captured
+// from the real CLI).
 async function activityScenario() {
   const id = `msg_fake_${++msgSeq}`;
   const toolUseId = `toolu_fake_${msgSeq}`;
   const sys = (subtype, o) => out({ type: 'system', subtype, session_id: SESSION, ...o });
   sys('hook_started', { hook_id: 'hook_fake_1', hook_name: 'PreToolUse:Bash', hook_event: 'PreToolUse' });
-  sys('hook_response', { hook_id: 'hook_fake_1', hook_name: 'PreToolUse:Bash', hook_event: 'PreToolUse', outcome: 'success', exit_code: 0, stdout: 'ok', stderr: '' });
+  sys('hook_response', { hook_id: 'hook_fake_1', hook_name: 'PreToolUse:Bash', hook_event: 'PreToolUse', outcome: 'success', exit_code: 0, output: 'ok', stdout: 'ok', stderr: '' });
   sys('compact_boundary', { compact_metadata: { trigger: 'auto', pre_tokens: 150000 } });
   sys('api_retry', { attempt: 1, max_retries: 10, retry_delay_ms: 2000, error_status: 529, error: 'overloaded' });
+  sys('informational', { content: 'Fake informational notice', level: 'info' });
+  sys('permission_denied', { tool_name: 'Bash', tool_use_id: 'toolu_denied', message: 'Denied by fake rule', decision_reason: 'rule' });
   const event = (e) => out({ type: 'stream_event', event: e, session_id: SESSION });
   event({ type: 'message_start', message: { id } });
   event({ type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: toolUseId, name: 'Bash', input: {} } });
@@ -197,6 +199,7 @@ async function activityScenario() {
   out({ type: 'assistant', message: { id, role: 'assistant', model: 'fake', content: [{ type: 'tool_use', id: toolUseId, name: 'Bash', input: { command: 'echo streaming input' } }] }, parent_tool_use_id: null, session_id: SESSION });
   out({ type: 'tool_progress', tool_use_id: toolUseId, tool_name: 'Bash', parent_tool_use_id: null, elapsed_time_seconds: 3, session_id: SESSION });
   out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolUseId, content: 'streaming input', is_error: false }] }, parent_tool_use_id: null, session_id: SESSION });
+  out({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'Synthetic CLI text' }] }, parent_tool_use_id: null, isSynthetic: true, session_id: SESSION });
   out({ type: 'tool_use_summary', summary: 'Ran echo', preceding_tool_use_ids: [toolUseId], session_id: SESSION });
   out({ type: 'user', message: { role: 'user', content: '<local-command-stdout>Context: 12%</local-command-stdout>' }, session_id: SESSION });
   out({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed_warning', rateLimitType: 'five_hour', resetsAt: 1900000000 }, session_id: SESSION });

@@ -180,7 +180,7 @@ test('activity rows, a tool\'s elapsed time and the result details survive a hid
     const restore = posted.filter((m) => m.type === 'restore').pop();
     const evs = restore.items.filter((i) => i.ev).map((i) => i.ev);
     const rows = evs.filter((e) => e.kind === 'activity');
-    assert.deepStrictEqual(rows.map((r) => r.variant), ['session', 'hook', 'hook', 'compact', 'retry', 'toolSummary', 'local', 'rateLimit', 'generic']);
+    assert.deepStrictEqual(rows.map((r) => r.variant), ['session', 'hook', 'hook', 'compact', 'retry', 'notice', 'notice', 'notice', 'toolSummary', 'local', 'rateLimit', 'generic']);
     const tool = evs.find((e) => e.kind === 'tool');
     assert.strictEqual(tool.final, true);
     assert.deepStrictEqual(tool.input, { command: 'echo streaming input' });
