@@ -1,0 +1,393 @@
+/* The composer and everything docked above it: the menus ("/", "@", pickers), Claude's task list,
+   the background-task and /loop bars, notices, attachments. Uses the tokens from chat.css. */
+
+.composer-wrap {
+  position: relative;
+  flex: none;
+  padding: 4px 8px 8px;
+}
+
+/* ---------- the box: [text] / divider / [+] [/] [model] ...... [meter] [mode] [send] ---------- */
+
+/* Like the official input: a framed box with a soft shadow; focus draws the Claude-orange ring. */
+.composer {
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius-l);
+  background: var(--cl-input-bg);
+  box-shadow: 0 1px 2px #0000001a;
+  transition: border-color .12s, box-shadow .12s;
+}
+.composer:focus-within {
+  border-color: var(--cl-orange);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cl-orange) 12%, transparent), 0 1px 2px color-mix(in srgb, var(--cl-orange), transparent 80%);
+}
+#input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  max-height: 40vh;
+  padding: 11px 12px 9px;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--cl-input-fg);
+  font: inherit;
+  line-height: 1.5;
+}
+#input::placeholder { color: var(--vscode-input-placeholderForeground); }
+/* dir="auto" makes an empty box LTR; the Hebrew placeholder needs RTL. */
+#input:placeholder-shown { direction: rtl; }
+.composer-footer {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 5px;
+  min-width: 0;
+  border-top: .5px solid var(--cl-border);
+  color: var(--cl-muted);
+}
+
+.tool-btn {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--cl-fg);
+}
+.tool-btn:hover { background: var(--cl-hover); color: var(--cl-fg); }
+.tool-btn svg { width: 16px; height: 16px; }
+
+/* model: a pill like "Sonnet 5.5 Medium" */
+.pill {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 45%;
+  min-height: 18px;
+  line-height: 18px;
+  margin-inline-start: 6px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 9999px;
+  background: var(--cl-pill-bg);
+  color: var(--cl-fg);
+  font-size: .85em;
+  white-space: nowrap;
+}
+.pill:hover:not(:disabled) { background: var(--cl-pill-hover); }
+.pill:disabled, .mode-btn:disabled { opacity: .5; }
+.chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* mode: plain text with an icon, like "</> Edit automatically" */
+.mode-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--cl-muted);
+  font-size: .85em;
+  white-space: nowrap;
+}
+.mode-btn:hover:not(:disabled) { background: var(--cl-hover); }
+.mode-btn .chip-icon { font-family: var(--cl-mono); font-size: 11px; color: var(--cl-muted); }
+.mode-btn.active-mode .chip-icon { color: var(--cl-orange); }
+.mode-btn.danger, .mode-btn.danger .chip-icon { color: var(--cl-warn); }
+
+/* usage gauge: a ring that fills with the window (usage-gauge.js); orange from 70%, red from 85% */
+.usage-gauge {
+  --gauge: var(--cl-muted);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 5px;
+  border: none;
+  border-radius: var(--cl-radius-s);
+  background: transparent;
+  color: var(--cl-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.usage-gauge:hover, .usage-gauge[aria-expanded="true"] { background: var(--cl-hover); color: var(--cl-fg); }
+.usage-gauge.warn { --gauge: var(--cl-gauge-warn); color: var(--cl-gauge-warn); }
+.usage-gauge.danger { --gauge: var(--cl-err); color: var(--cl-err); }
+.gauge-ring { width: 15px; height: 15px; flex: none; }
+.gauge-ring circle { fill: none; stroke-width: 2.25; }
+.gauge-track { stroke: var(--cl-divider); }
+.gauge-fill { stroke: var(--gauge); stroke-linecap: round; stroke-dasharray: 0 100; transition: stroke-dasharray .3s ease; }
+@media (max-width: 340px) { .gauge-pct { display: none; } }
+
+/* the card behind the gauge, in the style of the Claude app's "Context" panel */
+.usage-card {
+  bottom: calc(100% - 6px);
+  width: 300px;
+  max-width: calc(100% - 16px);
+  padding: 12px 14px 10px;
+  font-size: 12px;
+  overflow: visible;
+}
+.usage-card:focus { outline: none; }
+.usage-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.usage-title { font-weight: 600; font-size: 13px; }
+.usage-pct { color: var(--cl-muted); font-variant-numeric: tabular-nums; }
+.usage-pct.lvl-warn { color: var(--cl-gauge-warn); }
+.usage-pct.lvl-danger { color: var(--cl-err); }
+.usage-total { margin-top: 2px; color: var(--cl-muted); font-size: 11.5px; }
+.usage-card .num { font-variant-numeric: tabular-nums; }
+.usage-bar {
+  display: flex;
+  height: 8px;
+  margin: 10px 0 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--cl-tint);
+  gap: 1px;
+}
+.usage-seg { flex: none; min-width: 2px; height: 100%; }
+.usage-rows { display: grid; grid-template-columns: 10px 1fr auto auto; column-gap: 8px; row-gap: 3px; align-items: center; }
+.usage-row { display: contents; }
+.usage-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usage-tokens, .usage-share { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.usage-share { min-width: 42px; color: var(--cl-muted); }
+.usage-row.sub .usage-name, .usage-row.sub .usage-tokens { color: var(--cl-muted); }
+.usage-deferred { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--cl-divider); }
+.usage-card .dot { width: 9px; height: 9px; border-radius: 2px; }
+.usage-row.sub .dot { box-shadow: inset 0 0 0 1px var(--cl-strong-border); }
+.usage-foot { margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--cl-divider); color: var(--cl-muted); font-size: 11px; display: grid; gap: 2px; }
+/* category colours: VS Code chart colours, so they follow light, dark and high-contrast themes */
+.uc-messages { background: var(--vscode-charts-blue, #3794ff); }
+.uc-system-prompt { background: var(--vscode-charts-purple, #b180d7); }
+.uc-system-tools { background: var(--vscode-charts-green, #89d185); }
+.uc-mcp-tools { background: var(--vscode-terminal-ansiCyan, #29b8db); }
+.uc-agents { background: var(--vscode-charts-yellow, #cca700); }
+.uc-skills { background: var(--cl-orange); }
+.uc-memory { background: var(--vscode-terminal-ansiMagenta, #d670d6); }
+.uc-other { background: var(--cl-muted); }
+.uc-buffer { background: repeating-linear-gradient(135deg, var(--cl-strong-border) 0 2px, transparent 2px 4px); }
+.uc-free { background: var(--cl-tint); box-shadow: inset 0 0 0 1px var(--cl-divider); }
+
+.cwd-note { font-size: 11px; color: var(--cl-warn); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* send / stop: the official clay-orange square; its colour follows the permission mode
+   (data-mode, set by composer.js): accept edits = foreground, plan = button colour, auto and
+   no-permissions = error colour. */
+.send-btn {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  margin-inline-start: 2px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: var(--cl-clay);
+  color: var(--cl-ivory);
+}
+.send-btn[data-mode="acceptEdits"] { background: var(--cl-fg); color: var(--cl-bg); }
+.send-btn[data-mode="plan"] { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+.send-btn[data-mode="auto"], .send-btn[data-mode="bypassPermissions"] { background: var(--cl-err); color: var(--vscode-button-foreground, #fff); }
+.send-btn:hover:not(:disabled) { filter: brightness(1.1); }
+.send-btn:active:not(:disabled) { filter: brightness(.9); }
+.send-btn:disabled { opacity: .4; cursor: not-allowed; }
+.send-btn svg { width: 16px; height: 16px; }
+.send-btn .i-stop { display: none; }
+.send-btn.stop .i-send { display: none; }
+.send-btn.stop .i-stop { display: block; }
+.send-btn:focus-visible { outline-offset: 1px; }
+
+/* ---------- menus above the composer ---------- */
+
+/* The official pickers: menu background, input border, 8px corners, 8x12 rows, the selected row in
+   the list selection colours, a plain check at the end. */
+.menu {
+  bottom: calc(100% + 2px);
+  min-width: min(260px, calc(100% - 16px));
+  max-width: calc(100% - 16px);
+  padding: 4px;
+  border-color: var(--cl-border);
+  box-shadow: 0 2px 8px #00000026;
+}
+.menu-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-radius: var(--cl-radius-s);
+  background: transparent;
+  color: var(--cl-fg);
+  font-size: .9em;
+  text-align: start;
+}
+.menu-item:hover, .menu-item.sel { background: var(--cl-sel-bg); color: var(--cl-sel-fg); }
+.menu-item-icon { display: flex; justify-content: center; width: 20px; flex: none; color: var(--cl-muted); }
+.menu-item:hover .menu-item-icon, .menu-item.sel .menu-item-icon { color: inherit; }
+.menu-item-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.menu-item-desc { font-size: .85em; color: var(--cl-muted); }
+.menu-item:hover .menu-item-desc, .menu-item.sel .menu-item-desc { color: inherit; }
+.menu-item-check { align-self: center; margin-inline-start: auto; flex: none; color: inherit; }
+
+/* "/" and "@" lists: full composer width, section headers in dim text, a divider between sections */
+.slash-menu {
+  bottom: calc(100% + 2px);
+  inset-inline: 8px;
+  max-height: min(320px, 50vh);
+  overflow-y: auto;
+  padding: 4px 0;
+  border-color: var(--cl-border);
+}
+.slash-group { padding: 8px 14px 3px; font-size: 12px; color: var(--cl-muted); }
+.slash-group:not(:first-child) { margin-top: 4px; border-top: 1px solid var(--cl-subtle-border); }
+.slash-item {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  padding: 4px 14px;
+  border: none;
+  background: transparent;
+  text-align: start;
+}
+.slash-item.sel { background: var(--cl-sel-bg); color: var(--cl-sel-fg); }
+.slash-name {
+  flex: none;
+  font-family: var(--cl-mono);
+  font-size: var(--cl-mono-size);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.slash-hint { font-family: var(--cl-mono); font-size: 11px; opacity: .6; direction: ltr; unicode-bidi: isolate; }
+.slash-desc {
+  min-width: 0;
+  margin-inline-start: auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  opacity: .65;
+}
+.slash-item.disabled { opacity: .5; }
+.slash-item.disabled .slash-name { text-decoration: line-through; }
+
+/* ---------- docked bars: Claude's tasks, background tasks, /loop ---------- */
+
+.claude-tasks, .bg-tasks {
+  margin-bottom: 6px;
+  padding: 6px 10px;
+  font-size: 12px;
+  border: 1px solid var(--cl-subtle-border);
+  border-radius: var(--cl-radius-l);
+  background: var(--cl-raised);
+}
+.claude-tasks summary { cursor: pointer; color: var(--cl-muted); }
+.claude-tasks ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.claude-task { display: flex; gap: 6px; padding: 1px 0; }
+.claude-task.in_progress { font-weight: 600; }
+.claude-task.completed { color: var(--cl-muted); text-decoration: line-through; }
+
+.bg-tasks-title { color: var(--cl-muted); font-size: 11.5px; margin-bottom: 2px; }
+.bg-tasks ul { list-style: none; margin: 0; padding: 0; }
+.bg-task { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.bg-task-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--cl-muted); opacity: .6; }
+.bg-task.running .bg-task-dot { background: var(--cl-orange); opacity: 1; animation: pulse 1.1s ease-in-out infinite; }
+.bg-task-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bg-task:not(.running) .bg-task-label { color: var(--cl-muted); }
+.bg-task-status { flex: none; color: var(--cl-muted); font-size: 11.5px; }
+.bg-task-status.s-failed { color: var(--cl-err); }
+.bg-task-stop {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--cl-radius-s);
+  background: transparent;
+  color: var(--cl-muted);
+}
+.bg-task-stop svg { width: 14px; height: 14px; }
+.bg-task-stop:hover:not(:disabled) { color: var(--cl-err); border-color: color-mix(in srgb, var(--cl-err) 45%, transparent); background: color-mix(in srgb, var(--cl-err) 10%, transparent); }
+.bg-task-stop:disabled { opacity: .4; }
+
+.notice {
+  margin: 0 2px 6px;
+  font-size: 12px;
+  color: var(--cl-muted);
+}
+
+/* File chip and lines chip (package K) in the official attachment-pill style: a grey pill with a
+   12px icon, an 11px label, and a remove button that fades in over the end on hover. Always shown;
+   empty ones are dashed and dim. The file chip opens a menu. */
+.editor-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 8px 0; }
+.editor-chips[hidden] { display: none; }
+.editor-chip {
+  --pill-bg: var(--cl-chip-bg);
+  position: relative;
+  display: inline-flex; align-items: center; gap: 4px; min-width: 0;
+  max-width: calc(14 * var(--cl-chat-size) - 2px);
+  height: calc(var(--cl-chat-size) + 11px);
+  padding-block: 4px; padding-inline: 4px 6px;
+  overflow: hidden;
+  border: 1px solid var(--cl-border); border-radius: 4px;
+  background: var(--pill-bg); color: var(--cl-fg);
+  transition: border-color .15s;
+}
+.editor-chip-icon { display: inline-flex; flex: none; width: 12px; height: 12px; color: var(--cl-muted); }
+.editor-chip-icon svg { width: 12px; height: 12px; }
+.editor-chip-label {
+  min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font-size: calc(var(--cl-chat-size) - 2px); font-weight: 500;
+}
+/* The remove button: hidden until hover, over a fade into the pill colour (RTL: the end is the left). */
+.editor-chip .chip-remove {
+  position: absolute; inset-block: 0; inset-inline-end: 0;
+  display: flex; align-items: center; justify-content: flex-end;
+  width: 32px; padding: 0; padding-inline-end: 6px;
+  border: none; border-radius: 0; cursor: pointer; opacity: 0;
+  background: linear-gradient(to left, transparent 0%, var(--pill-bg) 50%, var(--pill-bg) 100%);
+  color: var(--cl-fg); font-size: 11px; transition: opacity .15s;
+}
+.editor-chip:hover .chip-remove, .editor-chip .chip-remove:focus-visible { opacity: 1; }
+.editor-chip.chip-empty { border-style: dashed; background: transparent; }
+.editor-chip.chip-empty .editor-chip-label { color: var(--cl-muted); font-weight: 400; }
+.file-chip { cursor: pointer; }
+.file-chip:hover, .file-chip.manual { border-color: color-mix(in srgb, var(--cl-border) 60%, var(--cl-fg)); }
+.file-chip:focus-visible { outline: 1px solid var(--cl-active-border); outline-offset: 1px; }
+/* After a send the manual choice returns to automatic: the chip's border and a short note next to it
+   in the Claude orange (the official accent; amber in the colour-blind palette). */
+.file-chip.reverted { border-color: var(--cl-orange); }
+.chip-reverted { color: var(--cl-orange); font-size: calc(var(--cl-chat-size) - 2px); white-space: nowrap; }
+/* Attached images */
+.attachments { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px 0; }
+.attach-chip { position: relative; display: inline-flex; }
+.attach-chip img { height: 44px; max-width: 80px; object-fit: cover; border-radius: var(--cl-radius-s); border: 1px solid var(--cl-border); }
+.attach-chip button {
+  position: absolute; top: -5px; inset-inline-end: -5px; width: 16px; height: 16px; padding: 0; line-height: 14px;
+  border-radius: 50%; border: 1px solid var(--cl-border); background: var(--cl-input-bg); color: inherit; cursor: pointer; font-size: 9px;
+}
+
+/* Narrow views (>= 280px): the mode keeps only its icon, the model pill shrinks. */
+@media (max-width: 380px) {
+  .composer-wrap { padding: 4px 8px 8px; }
+  .mode-btn .chip-label { display: none; }
+  .pill { max-width: 38%; }
+}
+@media (max-width: 300px) {
+  #slash-btn { display: none; }
+}
+

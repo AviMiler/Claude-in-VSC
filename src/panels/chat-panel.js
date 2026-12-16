@@ -1,12 +1,16 @@
-// A conversation in an editor tab (WebviewPanel "claudeLocalPanel").
+// The editor-tab place (WebviewPanel "claudeLocalPanel"): one tab hosting several conversations,
+// like the sidebar. Closing the tab closes its conversations (they go to the closed list).
 const vscode = require('vscode');
-const { Conversation } = require('./conversation');
 const { chatHtml, webviewOptions } = require('./webview-html');
+const { ConversationHost } = require('./conversation-host');
+const { decorateTitle } = require('./session-model');
 
 const VIEW_TYPE = 'claudeLocalPanel';
 
-function openChatPanel(services, { resume } = {}) {
-  const { extensionUri, registry } = services;
+// The tab title carries the colour-dot marker of the hidden conversations (blue = waiting for
+// permission, orange = finished unread); VS Code has no colour API for tabs.
+function openChatPanel(services) {
+  const { extensionUri } = services;
   const panel = vscode.window.createWebviewPanel(
     VIEW_TYPE,
     'Claude',
@@ -14,28 +18,25 @@ function openChatPanel(services, { resume } = {}) {
     { ...webviewOptions(extensionUri), retainContextWhenHidden: true },
   );
   panel.iconPath = vscode.Uri.joinPath(extensionUri, 'resources', 'claude-logo.svg');
-
-  const conversation = new Conversation({
-    webview: panel.webview,
+  const host = new ConversationHost({
     services,
-    setTitle: (t) => { panel.title = t || 'Claude'; },
-    openInNewTab: (id) => openChatPanel(services, { resume: id }),
+    kind: 'editor',
+    revealPlace: () => panel.reveal(undefined, false),
+    isVisible: () => panel.visible,
+    onState: ({ title, attention }) => { panel.title = decorateTitle(title || 'Claude', attention.state); },
   });
-  if (resume) conversation.pendingResume = resume;
-
-  const entry = {
-    conversation,
-    isTab: true,
-    reveal: () => panel.reveal(undefined, false),
-  };
-  const reg = registry.add(entry);
-  panel.onDidChangeViewState(() => { if (panel.active) registry.markActive(entry); });
+  host.panel = panel;
+  host.bind(panel.webview);
+  panel.onDidChangeViewState(() => host.onVisibility());
   panel.onDidDispose(() => {
-    reg.dispose();
-    conversation.dispose();
+    host.dispose();
+    if (services.places) services.places.editorClosed(host);
   });
   panel.webview.html = chatHtml(panel.webview, extensionUri);
-  return entry;
+  if (services.settings.get().lockEditorGroups) {
+    Promise.resolve(vscode.commands.executeCommand('workbench.action.lockEditorGroup')).catch(() => {});
+  }
+  return host;
 }
 
 module.exports = { openChatPanel, VIEW_TYPE };

@@ -24,13 +24,41 @@
   const renderer = new marked.Renderer();
   renderer.html = (html) => escapeHtml(html);
   renderer.code = (code, lang) => codeBlock(code, lang);
-  renderer.link = (href, title, text) => `<a href="${escapeHtml(href || '')}" data-link title="${escapeHtml(title || href || '')}">${text}</a>`;
+  // A math placeholder inside a link target or title would be swapped for markup inside the attribute
+  // and break the tag, so it is dropped there (the math stays rendered where it is body text).
+  const noMath = (s) => CL.mathLogic.stripPlaceholders(s);
+  renderer.link = (href, title, text) => `<a href="${escapeHtml(noMath(href))}" data-link title="${escapeHtml(noMath(title) || noMath(href))}">${text}</a>`;
   renderer.image = (href, title, text) => `<span class="md-image">[תמונה: ${escapeHtml(text || href || '')}]</span>`;
   renderer.table = (header, body) => `<div class="table-wrap"><table><thead>${header}</thead><tbody>${body}</tbody></table></div>`;
   marked.use({ renderer, gfm: true, breaks: false });
 
+  // KaTeX output carries inline style="" attributes, which the CSP (style-src without
+  // 'unsafe-inline') blocks. So the HTML is parsed inertly with the styles renamed to data-s,
+  // and after attaching, each style is applied through the CSSOM (el.style.cssText, CSP-safe).
+  function fillMath(el, item) {
+    try {
+      if (typeof katex === 'undefined') throw new Error('no katex');
+      const html = katex.renderToString(item.src, { throwOnError: false, displayMode: item.display, trust: false, strict: 'ignore' });
+      const doc = new DOMParser().parseFromString('<body>' + html, 'text/html');
+      for (const n of doc.body.querySelectorAll('[style]')) {
+        n.setAttribute('data-s', n.getAttribute('style'));
+        n.removeAttribute('style');
+      }
+      el.append(...Array.from(doc.body.childNodes).map((n) => document.importNode(n, true)));
+      for (const n of el.querySelectorAll('[data-s]')) {
+        n.style.cssText = n.getAttribute('data-s');
+        n.removeAttribute('data-s');
+      }
+    } catch {
+      el.textContent = item.raw; // no KaTeX or a render failure: show the source as written
+    }
+  }
+
   function render(target, text) {
-    target.innerHTML = marked.parse(text || '');
+    const math = CL.mathLogic.extract(text || '');
+    target.innerHTML = CL.mathLogic.restore(marked.parse(math.text), math.items, (item, i) =>
+      `<span class="${item.display ? 'math-display' : 'math-inline'}" dir="ltr" data-math="${i}"></span>`);
+    for (const el of target.querySelectorAll('[data-math]')) fillMath(el, math.items[Number(el.dataset.math)]);
     for (const node of target.querySelectorAll(DIR_AUTO)) node.setAttribute('dir', 'auto');
   }
 

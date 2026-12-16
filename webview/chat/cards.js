@@ -58,12 +58,44 @@
     const { node, actions, finish } = shell(req.requestId, title, content);
     const allow = (always) => {
       answer(req.requestId, { behavior: 'allow', always });
-      finish(always ? '✓ אושר תמיד בפרויקט הזה' : '✓ אושר', true);
+      finish(always ? '✓ אושר, והכלל נשמר בפרויקט. ה-CLI מתעלם מכללים כאלה בתיקייה שלא אושרה כ-trusted, ולכן ייתכן שתישאלו שוב' : '✓ אושר', true);
     };
-    actions.append(el('button', { class: 'btn btn-primary', text: 'אישור', onclick: () => allow(false) }));
-    if (req.suggestions) actions.append(el('button', { class: 'btn btn-secondary', text: 'אישור תמיד', onclick: () => allow(true) }));
-    denyControls(req.requestId, actions, finish, { denyLabel: 'דחייה', placeholder: 'מה לעשות במקום? (לא חובה)' });
+    // Numbered options like the official prompt; the digit keys pick them while the card has focus.
+    actions.classList.add('card-options');
+    const options = [option(1, 'כן', () => allow(false), 'btn-primary')];
+    if (req.suggestions) options.push(option(2, 'כן, ואל תשאל שוב בפרויקט הזה', () => allow(true)));
+    // Package F: opens the diff view with an approve/reject toggle per block; the card stays until it is sent.
+    if (req.blockReview) {
+      options.push(el('div', { class: 'opt' }, el('button', {
+        class: 'opt-btn', type: 'button', title: 'פתיחת השינוי בעורך ההשוואה, עם אישור או דחייה לכל בלוק בנפרד',
+        onclick: () => post({ type: 'reviewBlocks', requestId: req.requestId }),
+      }, el('span', { class: 'opt-num', text: '⇄' }), el('span', { text: 'סקירה לפי בלוקים…' }))));
+    }
+    const reason = el('input', { class: 'card-input', type: 'text', dir: 'auto', placeholder: 'לא – ומה Claude יעשה אחרת? (Enter)' });
+    const deny = () => {
+      const text = reason.value.trim();
+      answer(req.requestId, { behavior: 'deny', message: text || undefined });
+      finish(text ? `✕ נדחה: ${text}` : '✕ נדחה', false);
+    };
+    reason.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) deny(); });
+    const denyNo = options.length + 1;
+    options.push(el('div', { class: 'opt opt-deny' }, el('button', { class: 'opt-btn', type: 'button', onclick: deny }, el('span', { class: 'opt-num', text: String(denyNo) }), el('span', { text: 'לא' })), reason));
+    actions.append(...options);
+    node.addEventListener('keydown', (e) => {
+      if (e.target === reason || !open.has(req.requestId)) return;
+      const n = Number(e.key);
+      if (n === 1) allow(false);
+      else if (n === 2 && req.suggestions) allow(true);
+      else if (n === denyNo) reason.focus();
+      else return;
+      e.preventDefault();
+    });
     return node;
+  }
+
+  function option(num, label, onclick, extra = '') {
+    return el('div', { class: 'opt' }, el('button', { class: `opt-btn ${extra}`, type: 'button', onclick },
+      el('span', { class: 'opt-num', text: String(num) }), el('span', { dir: 'auto', text: label })));
   }
 
   function planCard(req) {
@@ -134,7 +166,7 @@
     else node = permissionCard(req);
     CL.thread.addNode(node);
     CL.thread.scrollToBottom();
-    const first = node.querySelector('.btn-primary');
+    const first = node.querySelector('.btn-primary, .opt-btn');
     if (first) first.focus({ preventScroll: true });
   }
 
@@ -143,5 +175,11 @@
     if (card) card.finish('הבקשה בוטלה', false);
   }
 
-  CL.cards = { show, cancel };
+  // Answered from the per-block review in the diff view (package F).
+  function resolve(requestId, text, ok) {
+    const card = open.get(requestId);
+    if (card) card.finish(text, ok);
+  }
+
+  CL.cards = { show, cancel, resolve };
 })();

@@ -1,42 +1,54 @@
 # Agent context — Claude Code Local
 
+Short session brief. Facts live in one place each: behavior `spec.md`, decisions `DECISIONS.md`, roadmap/status/open points `PLAN.md`, history `CHANGELOG.md` (older: `CHANGELOG-archive.md`, not read by sessions).
+
 ## Read first
-- `spec.md` — what the extension is and does today ("as built"), with one "Verification status" section.
-- `DECISIONS.md` — architecture-level decisions with alternatives and reasons.
-- `PLAN.md` — **the roadmap and the single source of truth for what to build next**: every feature decision with its reason, the settings table, the build order (packages A-G), open points.
-- `ARCHITECTURE.md`, `PROJECT_MAP.md` (one line per file), `DEPENDENCIES.md` — structure, files; vendored libraries and the measured findings about the CLI (2.1.246), the gateway, Ollama and VS Code, each with its evidence and what is still unknown.
-- `git-instructions.md` — the git workflow (branches, commits, push rules).
-- `SETUP.md` — install and settings for the user's machine (Hebrew). `dev/README.md` — probes, fake CLI, browser preview. `CHANGELOG.md` — what changed and why.
-
-## Models: mandatory
-**Development of this project MUST use only the models below, by the task type below. Fable is NOT used here; Opus is the strongest model allowed.**
-
-| Task | Model (mandatory) |
-|---|---|
-| Packages A, C, E, G (settings, shortcuts, `/` menu, error cards, accessibility), and package B's sessions/history/rename | **Sonnet 5.5** (`claude-sonnet-5-5`) |
-| Package B's checkpoints, background tasks, `/diff`, `/loop`; package D's model-switch restart with `--resume`; package F (IDE server and its hand-written WebSocket codec, per-block diff approval); any change to the stream-json/control protocol handling or to permission handling; code review between packages | **Opus 5.5** (`claude-opus-5-5`) |
-| Trivial edits only (doc wording, renames, small fixes) | **Haiku 5.5** (`claude-haiku-5-5`) |
-
-If the session is not on the required model for the task, **stop and ask the user to switch** before writing code.
+- `spec.md` (as built + "Verification status"), `DECISIONS.md`, `PLAN.md` (single source of truth for what to build next), `ARCHITECTURE.md`, `PROJECT_MAP.md`, `DEPENDENCIES.md` (vendored libs, measured CLI/gateway/Ollama/VS Code findings), `FIXES.md` (open user-reported problems; read before changing conversation placement or UI).
+- `git-instructions.md`, `SETUP.md` (Hebrew, user's machine), `dev/README.md`, `FUTURE_FEATURES.md`.
 
 ## What this is
-A VS Code extension (plain JS, no build, no npm) that is a Hebrew RTL front for the real `claude` CLI. The CLI is the only source of truth: the extension persists nothing (no globalState/workspaceState/own files) and reads history read-only from `~/.claude/projects/<encoded cwd>/*.jsonl`.
+VS Code extension (plain JS, no build, no npm): Hebrew RTL front for the real `claude` CLI (CLI 2.1.246, VS Code 1.91.1, local model behind a LiteLLM gateway). The CLI is the only source of truth: no persistence (no globalState/workspaceState/own files), history read-only from `~/.claude/projects/<encoded cwd>/*.jsonl`.
 
-## Current state (2026-11-01)
-- The basic version (v0.1.0) is built and works on the user's machine (CLI 2.1.246, VS Code 1.91.1, local model `qwen3.8:27b` behind a LiteLLM gateway).
-- No extension code exists yet for the roadmap features; all their decisions are closed (`PLAN.md`).
-- Next step: package A of `PLAN.md` section 5 (settings, rebindable shortcuts, Open in Terminal, `environmentVariables`, launching `claude-bin.exe`), after the user approves the points marked ⚠️ in `PLAN.md` section 6 (items 6 and 7).
-- What is not verified yet: `spec.md` "Verification status", `PLAN.md` section 6, `DEPENDENCIES.md` section 5. Recent changes: `CHANGELOG.md`.
+## Constraints (mandatory)
+- **GUI only for the CLI (user, 2026-11-24).** Show and send only what comes from the CLI (stream events, control requests, flags, commands, files). Features originating in the extension are not planned or built.
+- **No internet on the user's machine.** Files can be brought in (self-contained, see below). No network installs (npm, marketplace, package managers, runtime fetching). Vendor plain files under `webview/vendor/` only as a last resort after VS Code APIs, Node built-ins, the CLI, hand-written code; record each exception in `DEPENDENCIES.md`. When proposing a feature, say first what it needs from outside the repo.
+- **Model-bound text is English (user, 2026-11-09).** All text the extension sends to the CLI/model (context blocks, deny/reject results, placeholders, injected prompts) is English; only the user's own typed text may differ; UI stays Hebrew.
+- Docs are English; user-facing strings and every question to the user are Hebrew (exception: `SETUP.md`).
+- No persistence, no build step, no writing to the CLI's transcripts.
+- Push only when the user asks. Never stage the untracked `שליחה` zip/folder.
+- Files for the user to run: self-contained TXT, UTF-8 with BOM and CRLF.
+
+## Models (user, 2026-11-09)
+Pick model and effort per task/subagent by real difficulty: trivial edits → Haiku or Sonnet low; ordinary code and checks → Sonnet medium; hard or risky work (hard-to-verify protocol changes, tricky concurrency, broad cross-cutting) → Opus. Fable is not used.
+
+## Subagent and session limits (mandatory; after a 4.1M-token Opus run, 2026-11-05)
+- **No environment hunting.** If `node` is missing or a check cannot run: STOP, report what and the exact command for the user. No disk search for runtimes, no ad-hoc harnesses.
+- **Install nothing** (winget/choco/npm/pip, downloads, services) without asking.
+- **Budget in the brief:** state a call limit (default 40 tool calls for a small fix); at the limit commit what is done and report.
+- **Small reads:** line ranges, never dump a changelog/transcript; load only the skills the stage needs.
+- **No waiting** on timers, servers or browser pages; a background agent reports in its final message.
+- **Split big work** into short agents (build, then docs), not one agent past 200k tokens.
+
+## Last changes (newest first; details in CHANGELOG.md)
+- 2026-12-10 Activity rows: every CLI event as collapsed thread rows, `showAllActivity` default on; fields checked vs SDK types + binary (`DEPENDENCIES.md` 48); unit + preview only.
+- 2026-12-09 A-4: commit id stamped into the vsix, shown in the log's first line; unit only.
+- 2026-12-08 CRLF fix: block review and R-2 work in LF like the CLI Edit (`DEPENDENCIES.md` 22b); unit only.
+- 2026-12-08 M-4: `/output-style` picker (restart with `outputStyle` in `--settings` + `--resume`); unit only.
+- 2026-12-07 R-2: editable proposed side in the block review; model not told of the edit (`DEPENDENCIES.md` 22a); unit only.
+
+## Next steps (detail: `PLAN.md`, `spec.md` "Verification status", `dev/must-check.txt`)
+- **Next (user 2026-12-09, `PLAN.md` section 11):** one probe file for compaction progress in stream-json (`FUTURE_FEATURES.md` 7) and the autocompact buffer (4.1g).
+- Activity rows: user checks rows for a tool turn, a hook, `/compact`, a local command; decide if error rows show with the setting off; `onError` wiring untested.
+- User checks the build id in the log's first line (`python dev/build-vsix.py`, install the vsix).
+- User runs real-VS-Code checks: R-1, R-2 (`spec.md` "Verification status"), window per model, L-1 (`dev/must-check.txt` 7.6.2) M-3 (6.4), and the CRLF fix (multi-line Edit on a CRLF file: review opens, partial and R-2 approvals land, CRLF kept).
+- Real-CLI gauge check: a tool-using turn must step the gauge up between tool uses, else drop 6.2; opening the card must refresh it (6.1; `FUTURE_FEATURES.md` 6).
+- Real-CLI M-4 check: `outputStyle` from `--settings` is honoured after resume.
+- Everything is unverified in real VS Code and the real CLI; open checks in `dev/open-checks.txt`.
+- Build queue (`PLAN.md` section 11): built P-3, Q-1, Q-5..Q-9, R-2, M-4; X-3 deferred by the user; R-4, M-6, X-4, Q-4 and A-2 wait for a CLI upgrade; 4.1g check only. Rejected: P-1, P-2/4.3g; dropped 2026-12-09: A-1, A-6, stderr secret masking (log keeps JSON-value masking only).
+- M-1 same-turn hook upgrade is rejected (GUI-only rule); CLI upgrade: no (stay on 2.1.246).
 
 ## How to work here
 - Tests: PowerShell, `node --test "test/*.test.js"` (Node 22 needs the glob). Node is not on the Bash PATH.
-- Run: `code --extensionDevelopmentPath=<repo>`; `claudeLocal.claudePath` can point to `dev/fake-claude.cmd`. Browser UI preview: `.claude/launch.json` "chat-preview".
-- Do not add persistence or a build step; do not write to the CLI's transcripts. Docs are English; every user-facing string and every question to the user is Hebrew.
-- Working agreements with the user:
-  - Decisions are asked one at a time with all implications (cost, pros, cons). When the user only asks a question, change no files.
-  - Findings and changes go into the matching document, not only into the chat. Project docs are English; the exceptions that address the user are Hebrew (`SETUP.md`).
-  - The user's machine has no GitHub access: anything meant to run there is delivered as a self-contained file (a .txt saved as UTF-8 with BOM and CRLF opens correctly in Notepad), and results come back as pasted text or screenshots.
-  - Checks against the real CLI and model are run by the user from commands prepared here; scripts are tested first against `dev/fake-claude.js`. See `dev/README.md`.
-
-## Git
-See `git-instructions.md` (work on `develop`, one commit per task, stage specific files, push only on request).
+- Run: `code --extensionDevelopmentPath=<repo>`; `claudeLocal.claudePath` can point to `dev/fake-claude.cmd`. Browser preview: `.claude/launch.json` "chat-preview".
+- Working agreements: decisions asked one at a time with all implications (cost, pros, cons); a pure question changes no files; findings and changes go into the matching document, not only the chat; the user's machine has no GitHub access, so anything meant to run there is a self-contained file and results come back as pasted text/screenshots; checks against the real CLI/model are run by the user from prepared commands, scripts tested first against `dev/fake-claude.js`.
+- Git: `git-instructions.md` (work on `develop`, one commit per task, stage specific files).

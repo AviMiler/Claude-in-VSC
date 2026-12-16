@@ -14,7 +14,8 @@
   ],
   "main": "./extension.js",
   "activationEvents": [
-    "onStartupFinished"
+    "onStartupFinished",
+    "onUri"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -28,37 +29,218 @@
         "claudeLocal.claudePath": {
           "type": "string",
           "default": "claude",
-          "markdownDescription": "קובץ ההפעלה של Claude Code CLI. שם בלבד (`claude`) מחופש ב-PATH; אפשר גם נתיב מלא ל-`.exe` או `.cmd`."
+          "markdownDescription": "קובץ ההפעלה של Claude Code CLI. שם בלבד (`claude`) מחופש ב-PATH; מומלץ נתיב מלא ל-`claude-bin.exe`. **לא** להפנות ל-`claude.cmd`: העטיפה שואלת \"Select model number\" ומתקעת את התוסף."
         },
         "claudeLocal.allowDangerouslySkipPermissions": {
           "type": "boolean",
           "default": false,
           "markdownDescription": "מציג את המצב **ללא הרשאות** (`bypassPermissions`) בבורר המצבים. Claude יפעל בלי לבקש אישור."
         },
+        "claudeLocal.defaultPermissionMode": {
+          "type": "string",
+          "enum": ["default", "acceptEdits", "plan", "bypassPermissions"],
+          "default": "default",
+          "enumDescriptions": [
+            "רגיל: מבקש אישור",
+            "קבלת עריכות אוטומטית",
+            "תכנון בלבד",
+            "ללא הרשאות (דורש את allowDangerouslySkipPermissions)"
+          ],
+          "markdownDescription": "מצב ההרשאות שבו שיחה **חדשה** מתחילה (נשלח ל-CLI כ-`--permission-mode`). `bypassPermissions` חל רק כש-`allowDangerouslySkipPermissions` פעיל, אחרת השיחה מתחילה במצב רגיל. שיחה שכבר רצה לא משתנה."
+        },
         "claudeLocal.useCtrlEnterToSend": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Ctrl+Enter שולח הודעה, ו-Enter יורד שורה."
+          "markdownDescription": "Ctrl+Enter שולח הודעה, ו-Enter יורד שורה. נשאר לתאימות: חל רק כל עוד `keybindings.send` ו-`keybindings.newLine` בברירת המחדל."
+        },
+        "claudeLocal.environmentVariables": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {
+            "API_TIMEOUT_MS": "1200000",
+            "CLAUDE_ENABLE_STREAM_WATCHDOG": "0",
+            "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "64000"
+          },
+          "markdownDescription": "משתני סביבה לתהליך ה-CLI (גם בצ'אט וגם ב**פתיחה בטרמינל**). הם נוספים מעל הסביבה של VS Code ודורסים משתנה בעל אותו שם. משתני החיבור (`ANTHROPIC_BASE_URL` וכו') נשארים ב-`settings.json` של ה-CLI. נקלט בשיחה הבאה."
+        },
+        "claudeLocal.preferredLocation": {
+          "type": "string",
+          "enum": [
+            "sidebar",
+            "panel"
+          ],
+          "default": "sidebar",
+          "enumDescriptions": [
+            "סרגל הצד (ברירת מחדל)",
+            "לשונית עורך אחת"
+          ],
+          "markdownDescription": "המקום היחיד שבו Claude נפתח מכל כפתור, קיצור וקישור: `sidebar` = סרגל הצד, `panel` = לשונית עורך אחת. כל השיחות נמצאות באותו מקום ועוברים ביניהן מרשימת השיחות (☰)."
+        },
+        "claudeLocal.lockEditorGroups": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "נועל את קבוצת העורכים של לשונית הצ'אט, כך ש-VS Code לא יפתח בה קבצים אחרים."
+        },
+        "claudeLocal.useTerminal": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "פתיחת Claude (הכפתור, שורת המצב והקיצורים) פותחת את ה-CLI בטרמינל במקום בצ'אט."
+        },
+        "claudeLocal.respectGitIgnore": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "השלמת `@` לקבצים ותיקיות מדלגת על מה ש-`.gitignore` מתעלם ממנו (דורש `git` בנתיב)."
+        },
+        "claudeLocal.navGuidance": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "הוספת כמה שורות קבועות להנחיית המערכת שמכוונות את המודל לכלי הניווט (`documentSymbols`, `readSymbol`, `findReferences` ועוד). חל משיחה חדשה."
+        },
+        "claudeLocal.attachSelection": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "השורות שנבחרו בעורך מוצגות בתגית השורות מעל תיבת ההודעה ונשלחות ל-Claude עם ההודעה הבאה, פעם אחת לכל שינוי בבחירה, ורק כשהבחירה בקובץ שבתגית הקובץ (אפשר להסיר את התגית)."
+        },
+        "claudeLocal.attachOpenFile": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "תגית הקובץ עוקבת אוטומטית אחרי הקובץ הפתוח בעורך, ו-Claude מקבל את הנתיב שלו כשהוא משתנה (אפשר להסיר את התגית). כשההגדרה כבויה, אפשר עדיין לבחור קובץ ידנית מהתגית."
+        },
+        "claudeLocal.autosave": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "שמירה אוטומטית של קבצים פתוחים שלא נשמרו, לפני ששולחים הודעה ולפני ש-Claude קורא או עורך אותם, כדי ש-Claude יראה את מה שמוצג בעורך."
+        },
+        "claudeLocal.focusView": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "תצוגת מיקוד: מסתיר שורות כלים, חשיבה ושורות סיכום, ומשאיר את השיחה עצמה (כרטיסי אישור ושגיאות נשארים)."
+        },
+        "claudeLocal.showAllActivity": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "מציג בשיחה את כל מה שה-CLI מדווח על התהליך: התחלת סשן, כיווץ, הוקים, ניסיונות חוזרים ל-API, מגבלות קצב, פלט פקודות מקומיות, זמן ריצה של כלים, קלט כלי בזמן הקלדתו, פרטי סיום התור וכל אירוע אחר. השורות מכווצות ונפתחות בלחיצה. כשההגדרה כבויה השיחה נראית כמו קודם. תצוגת מיקוד מסתירה גם את השורות האלה."
+        },
+        "claudeLocal.showMessageTimestamps": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "מציג שעה ליד כל הודעה (לשיחות שנטענות מההיסטוריה אין שעה)."
+        },
+        "claudeLocal.spinnerVerbs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "מילות ההמתנה במחוון העבודה. ריק = מילות ברירת המחדל של התוסף."
+        },
+        "claudeLocal.collapseUserMessageLines": {
+          "type": "integer",
+          "default": 8,
+          "minimum": 0,
+          "maximum": 200,
+          "markdownDescription": "הודעות שלכם הארוכות מהמספר הזה של שורות מוצגות מכווצות עם \"הצג עוד\" (תצוגה בלבד; הטקסט שנשלח לא משתנה). `0` = לא לכווץ אף פעם."
+        },
+        "claudeLocal.scrollToBottomOnSend": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "גלילה לתחתית השיחה בשליחת הודעה."
+        },
+        "claudeLocal.prefersReducedMotion": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "מכבה אנימציות בצ'אט (גם כשמערכת ההפעלה מבקשת תנועה מופחתת)."
+        },
+        "claudeLocal.chatFontSize": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 32,
+          "markdownDescription": "גודל הגופן של הצ'אט בפיקסלים (8–32). `0` = לפי VS Code."
+        },
+        "claudeLocal.codeFontSize": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 32,
+          "markdownDescription": "גודל הגופן של בלוקי קוד ושל פלט כלים בפיקסלים (8–32). `0` = לפי VS Code."
+        },
+        "claudeLocal.colorMode": {
+          "type": "string",
+          "enum": [
+            "default",
+            "daltonized"
+          ],
+          "enumDescriptions": [
+            "צבעי ברירת המחדל",
+            "צבעים מותאמים ללקויי ראיית צבעים"
+          ],
+          "default": "default",
+          "markdownDescription": "ערכת צבעים ללקויי ראיית צבעים."
+        },
+        "claudeLocal.gatewayUrl": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "כתובת שרת המודלים (LiteLLM) שממנו נטענת רשימת המודלים (`/v1/models`). ריק = נלקח מ-`ANTHROPIC_BASE_URL`."
+        },
+        "claudeLocal.ollamaUrl": {
+          "type": "string",
+          "default": "http://172.27.5.5:11435",
+          "markdownDescription": "כתובת Ollama שממנה נקרא גודל החלון האמיתי של המודל הטעון (`GET /api/ps`, קריאה בלבד, בזיכרון) עבור מד השימוש. ברירת המחדל היא הכתובת בסביבה הנוכחית; אפשר לשנות כאן. ריק או `off` = לא לקרוא, ואז החלון נלקח מ-`CLAUDE_CODE_MAX_CONTEXT_TOKENS` או מ-Claude Code."
+        },
+        "claudeLocal.modelDenylist": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "gemma3:27b"
+          ],
+          "markdownDescription": "מודלים שלא יוצגו בבורר המודלים (למשל מודלים שלא תומכים בכלים)."
+        },
+        "claudeLocal.enableNewConversationShortcut": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "`Ctrl+N` פותח שיחה חדשה כשהמיקוד בצ'אט. כבוי כברירת מחדל כדי לא לדרוס את \"קובץ חדש\" של VS Code."
+        },
+        "claudeLocal.keybindings.send": {
+          "type": "string",
+          "default": "Enter",
+          "markdownDescription": "שליחת הודעה. קיצור בתוך תיבת ההודעה (לא מ-`keybindings.json` של VS Code; את קיצורי VS Code משנים בפקודה \"קיצורי מקלדת\"). פורמט: `Ctrl+Enter`, או רצף עם רווח: `Escape Escape`."
+        },
+        "claudeLocal.keybindings.newLine": {
+          "type": "string",
+          "default": "Shift+Enter",
+          "markdownDescription": "שורה חדשה. קיצור בתוך תיבת ההודעה (לא מ-`keybindings.json` של VS Code; את קיצורי VS Code משנים בפקודה \"קיצורי מקלדת\"). פורמט: `Ctrl+Enter`, או רצף עם רווח: `Escape Escape`."
+        },
+        "claudeLocal.keybindings.rewind": {
+          "type": "string",
+          "default": "Escape Escape",
+          "markdownDescription": "חזרה לנקודת שמירה (יופעל עם בניית נקודות השמירה). קיצור בתוך תיבת ההודעה (לא מ-`keybindings.json` של VS Code; את קיצורי VS Code משנים בפקודה \"קיצורי מקלדת\"). פורמט: `Ctrl+Enter`, או רצף עם רווח: `Escape Escape`."
+        },
+        "claudeLocal.logLevel": {
+          "type": "string",
+          "enum": [
+            "info",
+            "debug"
+          ],
+          "default": "info",
+          "enumDescriptions": [
+            "אירועים עיקריים בלבד",
+            "מפורט: כולל סיכום של כל שורה בזרם מול ה-CLI"
+          ],
+          "markdownDescription": "רמת הפירוט של היומן \"Claude Code Local\". היומן אינו כולל טקסט הודעות, תוכן קבצים, מפתחות או ערכי משתני סביבה."
         }
       }
     },
     "commands": [
       {
-        "command": "claude-local.editor.open",
-        "title": "פתיחה בלשונית חדשה",
-        "category": "Claude Code Local",
-        "icon": "resources/claude-logo.svg"
-      },
-      {
-        "command": "claude-local.editor.openLast",
+        "command": "claude-local.open",
         "title": "פתיחת Claude",
         "category": "Claude Code Local",
         "icon": "resources/claude-logo.svg"
-      },
-      {
-        "command": "claude-local.sidebar.open",
-        "title": "פתיחה בסרגל הצד",
-        "category": "Claude Code Local"
       },
       {
         "command": "claude-local.newConversation",
@@ -66,34 +248,206 @@
         "category": "Claude Code Local"
       },
       {
+        "command": "claude-local.terminal.open",
+        "title": "פתיחה בטרמינל",
+        "category": "Claude Code Local"
+      },
+      {
+        "command": "claude-local.focusToggle",
+        "title": "מעבר בין העורך לצ'אט",
+        "category": "Claude Code Local"
+      },
+      {
+        "command": "claude-local.focusView",
+        "title": "תצוגת מיקוד (הצגה/הסתרה)",
+        "category": "Claude Code Local"
+      },
+      {
+        "command": "claude-local.openClaudeMd",
+        "title": "פתיחת CLAUDE.md של הפרויקט",
+        "category": "Claude Code Local"
+      },
+      {
+        "command": "claude-local.keyboardShortcuts",
+        "title": "קיצורי מקלדת",
+        "category": "Claude Code Local"
+      },
+      {
+        "command": "claude-local.insertAtMention",
+        "title": "הוספת הקובץ הפתוח להודעה (@)",
+        "category": "Claude Code Local"
+      },
+      {
         "command": "claude-local.showLogs",
         "title": "הצגת יומן",
         "category": "Claude Code Local"
+      },
+      {
+        "command": "claude-local.copyLogs",
+        "title": "העתקת יומן",
+        "category": "Claude Code Local"
+      },
+      {
+        "command": "claude-local.reopenClosed",
+        "title": "פתיחה מחדש של שיחה שנסגרה",
+        "category": "Claude Code Local"
+      },
+      {
+        "command": "claude-local.continueLast",
+        "title": "המשך את השיחה האחרונה",
+        "category": "Claude Code Local"
+      },
+      {
+        "command": "claude-local.blockReview.acceptAll",
+        "title": "אישור כל השינויים הנותרים",
+        "category": "Claude Code Local",
+        "icon": "$(check-all)"
+      },
+      {
+        "command": "claude-local.blockReview.rejectAll",
+        "title": "דחיית כל השינויים הנותרים",
+        "category": "Claude Code Local",
+        "icon": "$(close-all)"
+      },
+      {
+        "command": "claude-local.blockReview.acceptMine",
+        "title": "אשר את הגרסה שלי",
+        "category": "Claude Code Local",
+        "icon": "$(check)"
+      },
+      {
+        "command": "claude-local.blockReview.cancel",
+        "title": "ביטול סקירה (הכרטיס נשאר פתוח)",
+        "category": "Claude Code Local"
+      },
+      {
+        "command": "claude-local.blockReview.acceptAtCursor",
+        "title": "אישור השינוי שבמיקום הסמן",
+        "category": "Claude Code Local"
+      },
+      {
+        "command": "claude-local.blockReview.rejectAtCursor",
+        "title": "דחיית השינוי שבמיקום הסמן",
+        "category": "Claude Code Local"
+      },
+      {
+        "command": "claude-local.blockReview.acceptThread",
+        "title": "אישור השינוי",
+        "icon": "$(check)"
+      },
+      {
+        "command": "claude-local.blockReview.rejectThread",
+        "title": "דחיית השינוי",
+        "icon": "$(close)"
       }
     ],
     "keybindings": [
       {
-        "command": "claude-local.editor.open",
-        "key": "ctrl+shift+escape",
-        "mac": "cmd+shift+escape"
-      },
-      {
-        "command": "claude-local.editor.open",
+        "command": "claude-local.open",
         "key": "ctrl+alt+c",
         "mac": "cmd+alt+c"
+      },
+      {
+        "command": "claude-local.focusToggle",
+        "key": "ctrl+alt+e",
+        "mac": "cmd+alt+e"
+      },
+      {
+        "command": "claude-local.focusView",
+        "key": "ctrl+alt+f",
+        "mac": "cmd+alt+f",
+        "when": "activeWebviewPanelId == 'claudeLocalPanel' || focusedView =~ /^claudeLocalSidebar/"
+      },
+      {
+        "command": "claude-local.insertAtMention",
+        "key": "alt+k",
+        "mac": "cmd+alt+k",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "claude-local.newConversation",
+        "key": "ctrl+n",
+        "mac": "cmd+n",
+        "when": "config.claudeLocal.enableNewConversationShortcut && (activeWebviewPanelId == 'claudeLocalPanel' || focusedView =~ /^claudeLocalSidebar/)"
+      },
+      {
+        "command": "claude-local.reopenClosed",
+        "key": "ctrl+shift+t",
+        "mac": "cmd+shift+t",
+        "when": "claude-local:hasClosed && (activeWebviewPanelId == 'claudeLocalPanel' || activeEditor == '' || focusedView =~ /^claudeLocalSidebar/)"
       }
     ],
     "menus": {
       "editor/title": [
         {
-          "command": "claude-local.editor.openLast",
+          "command": "claude-local.open",
           "group": "navigation"
+        },
+        {
+          "command": "claude-local.blockReview.acceptAll",
+          "group": "navigation",
+          "when": "claude-local:blockReviewActive && !claude-local:blockReviewEdited && (resourceScheme == claude-local-diff || resourceScheme == claude-local-edit)"
+        },
+        {
+          "command": "claude-local.blockReview.acceptMine",
+          "group": "navigation",
+          "when": "claude-local:blockReviewActive && claude-local:blockReviewEdited && (resourceScheme == claude-local-diff || resourceScheme == claude-local-edit)"
+        },
+        {
+          "command": "claude-local.blockReview.rejectAll",
+          "group": "navigation",
+          "when": "claude-local:blockReviewActive && (resourceScheme == claude-local-diff || resourceScheme == claude-local-edit)"
+        },
+        {
+          "command": "claude-local.blockReview.cancel",
+          "group": "1_blockReview",
+          "when": "claude-local:blockReviewActive && (resourceScheme == claude-local-diff || resourceScheme == claude-local-edit)"
+        }
+      ],
+      "comments/commentThread/title": [
+        {
+          "command": "claude-local.blockReview.acceptThread",
+          "group": "inline",
+          "when": "commentController == claude-local.blockReview && commentThread != accepted"
+        },
+        {
+          "command": "claude-local.blockReview.rejectThread",
+          "group": "inline",
+          "when": "commentController == claude-local.blockReview && commentThread != rejected"
         }
       ],
       "commandPalette": [
         {
-          "command": "claude-local.editor.openLast",
+          "command": "claude-local.blockReview.acceptThread",
           "when": "false"
+        },
+        {
+          "command": "claude-local.blockReview.rejectThread",
+          "when": "false"
+        },
+        {
+          "command": "claude-local.blockReview.acceptAll",
+          "when": "claude-local:blockReviewActive"
+        },
+        {
+          "command": "claude-local.blockReview.acceptMine",
+          "when": "claude-local:blockReviewActive && claude-local:blockReviewEdited"
+        },
+        {
+          "command": "claude-local.blockReview.rejectAll",
+          "when": "claude-local:blockReviewActive"
+        },
+        {
+          "command": "claude-local.blockReview.cancel",
+          "when": "claude-local:blockReviewActive"
+        },
+        {
+          "command": "claude-local.blockReview.acceptAtCursor",
+          "when": "claude-local:blockReviewActive"
+        },
+        {
+          "command": "claude-local.blockReview.rejectAtCursor",
+          "when": "claude-local:blockReviewActive"
         }
       ]
     },
@@ -102,7 +456,7 @@
         {
           "id": "claude-local-sidebar",
           "title": "Claude Code Local",
-          "icon": "resources/claude-logo.svg",
+          "icon": "resources/claude-logo-mono.svg",
           "when": "claude-local:doesNotSupportSecondarySidebar"
         }
       ],
@@ -110,7 +464,7 @@
         {
           "id": "claude-local-sidebar-secondary",
           "title": "Claude Code Local",
-          "icon": "resources/claude-logo.svg",
+          "icon": "resources/claude-logo-mono.svg",
           "when": "!claude-local:doesNotSupportSecondarySidebar"
         }
       ]

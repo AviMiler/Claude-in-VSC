@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>בדיקות ידניות - Claude Code Local</title>
+<style>
+  :root { --bg:#fff; --fg:#1b1b1b; --muted:#5f6670; --line:#d6dae0; --card:#f6f8fa; --ok:#1a7f37; --bad:#c62828; --accent:#0b5cad; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#16181c; --fg:#e6e8eb; --muted:#9aa3ad; --line:#363b43; --card:#1f2329; --ok:#4cc26a; --bad:#ff6b6b; --accent:#6cb4ff; } }
+  body { margin:0; padding:16px; background:var(--bg); color:var(--fg); font:15px/1.6 "Segoe UI", Arial, sans-serif; max-width:960px; margin-inline:auto; }
+  h1 { font-size:22px; } h2 { font-size:18px; margin:28px 0 8px; border-bottom:2px solid var(--line); padding-bottom:4px; }
+  code, pre { font-family:Consolas, monospace; direction:ltr; unicode-bidi:embed; } code { background:var(--card); padding:0 4px; border-radius:3px; }
+  pre { background:var(--card); padding:8px; border-radius:6px; overflow-x:auto; margin:4px 0; white-space:pre-wrap; text-align:left; }
+  .test { border:1px solid var(--line); background:var(--card); border-radius:8px; padding:10px 12px; margin:10px 0; }
+  .test.pass { border-inline-start:5px solid var(--ok); } .test.fail { border-inline-start:5px solid var(--bad); }
+  .head { display:flex; gap:10px; align-items:center; flex-wrap:wrap; } .head b { flex:1; }
+  .lbl { color:var(--muted); font-size:13px; margin-top:6px; } ol, ul { margin:2px 0; padding-inline-start:22px; }
+  label { cursor:pointer; user-select:none; } textarea { width:100%; box-sizing:border-box; min-height:34px; margin-top:6px; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:4px; font:inherit; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:6px 14px; font:inherit; cursor:pointer; } button.sec { background:var(--card); color:var(--fg); border:1px solid var(--line); }
+  .bar { position:sticky; top:0; background:var(--bg); padding:8px 0; display:flex; gap:8px; align-items:center; flex-wrap:wrap; border-bottom:1px solid var(--line); z-index:2; }
+  details { margin:6px 0; } summary { cursor:pointer; color:var(--muted); }
+  .warn { background:var(--card); border:1px dashed var(--bad); padding:8px 12px; border-radius:6px; }
+  .where { background:var(--card); border:1px solid var(--accent); padding:8px 14px; border-radius:6px; margin:10px 0; } .where li { margin:4px 0; }
+  .chip { display:inline-block; font-size:12px; font-weight:600; border:1px solid var(--accent); color:var(--accent); border-radius:10px; padding:0 8px; margin-inline-end:6px; white-space:nowrap; }
+  .chip.ps { border-color:var(--bad); color:var(--bad); }
+</style>
+</head>
+<body>
+<h1>בדיקות ידניות - Claude Code Local</h1>
+<p>הכל כאן עדיין <b>לא נבדק</b> ב-VS Code אמיתי ומול ה-CLI האמיתי. סמנו לכל בדיקה: עבר / נכשל, והוסיפו הערה. המצב נשמר בדפדפן (localStorage). בסוף לחצו "העתקת תוצאות" והדביקו בשיחה.</p>
+<div class="bar">
+  <button id="copy">העתקת תוצאות</button> <button class="sec" id="reset">איפוס הכל</button>
+  <span id="count" class="lbl"></span> <span id="msg" class="lbl"></span>
+</div>
+<div class="warn">הלוג נמצא ב-Output &gt; "Claude Code Local" (או הפקודה "Claude Code Local: Show Log"). להעתקה: "Claude Code Local: Copy Log". לפירוט מלא הגדירו <code>claudeLocal.logLevel</code> = <code>debug</code>. שורה בלוג: <code>HH:MM:SS.mmm [תגית] טקסט</code>; אזהרות מסומנות <code>WARN</code>. הלוג לא מכיל טקסט הודעות, תוכן קבצים או ערכי משתני סביבה - רק אורכים, שמות ומזהים.</div>
+<div class="where">
+  <b>איפה עושים מה</b> (לפני שמתחילים). בכל בדיקה, לצד הצעד מופיעה תווית שאומרת איפה לבצע אותו:
+  <ul>
+    <li><span class="chip ps">PowerShell</span> חלון PowerShell <b>רגיל של Windows, מחוץ ל-VS Code</b> (תפריט התחל &larr; "PowerShell"). שם מריצים רק את פקודת ההפעלה <code>code --extensionDevelopmentPath=...</code> ופקודות <code>node</code>/<code>where.exe</code>. הנתיב עם רווחים חייב להיות במרכאות.</li>
+    <li><b>חלון הפיתוח (Extension Development Host)</b>: חלון VS Code חדש שנפתח אחרי פקודת ההפעלה, ובכותרתו כתוב <code>[Extension Development Host]</code>. <b>כל הבדיקות מתבצעות בו</b>, לא בחלון VS Code הרגיל שלכם. פתחו בו תיקיית עבודה כלשהי (File &larr; Open Folder).</li>
+    <li><span class="chip">Command Palette</span> בתוך חלון הפיתוח: <code>Ctrl+Shift+P</code>, מקלידים את שם הפקודה (למשל <code>Claude Code Local: Show Log</code>), בוחרים ו-Enter.</li>
+    <li><span class="chip">הגדרות</span> בתוך חלון הפיתוח: <code>Ctrl+,</code> ובשורת החיפוש <code>claudeLocal</code>. לעריכה כקובץ: Command Palette &larr; <code>Preferences: Open User Settings (JSON)</code>.</li>
+    <li><span class="chip">צ'אט</span> הצ'אט של התוסף: כפתור הדמות הכתומה (Claude) בסרגל הכלים של העורך, הפריט "✻ Claude" בשורת המצב, או <code>Ctrl+Alt+C</code>. כולם פותחים את <b>אותו מקום</b>: סרגל הצד (ברירת מחדל) או לשונית עורך אחת, לפי <code>claudeLocal.preferredLocation</code>. כותבים בתיבת ההודעה שלמטה ו-Enter.</li>
+    <li><span class="chip">רשימת השיחות</span> הכפתור ☰ בפינה הימנית של כותרת הצ'אט: מגירה עם השיחות הפתוחות (גם אלה שעובדות ברקע) והשיחות הקודמות.</li>
+    <li><span class="chip">Output</span> הלוג: בתוך חלון הפיתוח, תפריט View &larr; Output, ובתיבת הבחירה שבראש הפאנל בוחרים <code>Claude Code Local</code>. או הפקודה <code>Claude Code Local: Show Log</code>.</li>
+    <li><span class="chip">דפדפן</span> הדף הזה. שם מסמנים עבר/נכשל ולוחצים "העתקת תוצאות".</li>
+  </ul>
+  צעד בלי תווית מתבצע בחלון הפיתוח (בצ'אט או בעורך), לפי מה שכתוב בו.
+</div>
+<div id="root"></div>
+
+<h2>לא נבנה (אל תחפשו)</h2>
+<ul>
+  <li><code>/btw</code> (שאלה צדדית)</li>
+  <li>תצוגת LaTeX</li>
+  <li>F: הקשר העורך (בחירת שורות ב-Alt+K; כרגע נכנס רק <code>@path</code> של הקובץ)</li>
+  <li>חזרה לנקודה בשיחה עצמה (rewind-to-point) ו"שחזור קוד ושיחה" (both): רק שחזור קוד ופיצול שיחה. הודעת ה-CLI המתאימה מעולם לא נקלטה.</li>
+  <li>כפתור "העבר לרקע" למשימה שרצה בחזית: לא אפשרי, ל-CLI אין בקשה כזו.</li>
+</ul>
+
+<script>
+const T = [];
+let G = '';
+function g(name) { G = name; }
+function t(id, title, steps, expect, log, paste) { T.push({ id, g: G, title, steps, expect, log, paste }); }
+const PASTE_STD = 'צילום מסך + שורות הלוג מהרגע שהתחלתם את הבדיקה (Copy Log)';
+
+g('1. התקנה והפעלה');
+t('1.1', 'הפעלה עם הכוונת פיתוח', [
+  'סגרו את כל חלונות VS Code.',
+  'בטרמינל: <code>code --extensionDevelopmentPath=&lt;נתיב ל-Claude-in-VSC&gt;</code> (פתחו תיקיית עבודה כלשהי).',
+  'פתחו Output &gt; "Claude Code Local".'
+], 'נפתח חלון Extension Development Host ואין שגיאה. בסרגל הכלים של העורך יש כפתור של התוסף. בפלט יש שורת הפעלה.',
+  ['<code>… [settings] activated (VS Code 1.xx); claudePath=… bypass=false terminal=false location=sidebar envNames=[API_TIMEOUT_MS,…] …</code>'], 'שורת ה-activated (או היעדרה), והודעת שגיאה מ-Help &gt; Toggle Developer Tools &gt; Console');
+t('1.2', 'claudePath אמיתי', [
+  'Settings: <code>claudeLocal.claudePath</code> = הנתיב המלא ל-<code>claude-bin.exe</code> (לא <code>claude.cmd</code>).',
+  'פתחו צ\'אט (Ctrl+Alt+C) ושלחו "שלום".'
+], 'מופיעה תשובה של Claude.',
+  ['<code>[settings] changed: claudePath=…claude-bin.exe …</code>', '<code>[spawn] start …claude-bin.exe --output-format stream-json … (cwd …, resume=false, fork=false)</code>', '<code>[control] request ext-1 initialize</code> ואחריו <code>[control] response ext-1 success</code>', '<code>[stream] send (4 chars, 0 images, session=new)</code>'], PASTE_STD);
+t('1.3', 'חלופה: fake-claude', [
+  'Settings: <code>claudeLocal.claudePath</code> = <code>&lt;repo&gt;\\dev\\fake-claude.cmd</code>.',
+  'פתחו שיחה חדשה ושלחו הודעה.'
+], 'התשובה מגיעה מה-CLI המדומה (בלי מודל אמיתי). מתאים לבדיקת ממשק בלי עלות.',
+  ['<code>[spawn] start …fake-claude.cmd …</code>'], PASTE_STD);
+
+g('2. הגדרות וקיצורים');
+t('2.1', 'קיצורי מקלדת', [
+  'Ctrl+Alt+C - פתיחת Claude.', 'Ctrl+Alt+E בצ\'אט - חזרה לעורך האחרון; שוב - חזרה לצ\'אט.',
+  'הפקודה "Claude Code Local: Keyboard Shortcuts".'
+], 'הקיצור פותח את Claude במקום הקבוע (סרגל הצד) או מעביר אליו את המיקוד אם הוא כבר פתוח, בלי לפתוח שיחה נוספת. הפקודה פותחת את עורך הקיצורים מסונן.', ['<i>(אין שורת לוג ייעודית; בפתיחה ראשונה: <code>[session] new conversation c1 in sidebar; …</code>)</i>'], 'איזה קיצור לא עבד + מערכת הפעלה');
+t('2.2', 'Ctrl+Alt+E (החלף את Ctrl+Esc)', [
+  'בעורך טקסט לחצו Ctrl+Alt+E.', 'ודאו שהמיקוד עובר לצ\'אט ושוב לעורך, ושתפריט התחל של Windows לא נפתח.'
+], 'המיקוד עובר בין העורך לצ\'אט ותפריט התחל <b>לא</b> נפתח. אם לא - רשמו איזה קיצור ומה קרה.', [], 'האם תפריט התחל נפתח; גרסת Windows');
+t('2.3', 'הגדרות', [
+  'שנו <code>claudeLocal.logLevel</code> ל-<code>debug</code> ואז חזרה ל-<code>info</code>.', 'שנו <code>claudeLocal.useTerminal</code> ל-true ולחצו על כפתור Claude, ואז החזירו.', 'שנו <code>preferredLocation</code> ל-<code>panel</code> ולחצו על כפתור Claude פעמיים; החזירו ל-<code>sidebar</code>.'
+], 'עם debug מופיעות שורות <code>&lt;&lt; …</code>/<code>&gt;&gt; …</code> (סוג וגודל בלבד); עם info הן נעלמות. useTerminal פותח טרמינל. עם <code>panel</code> נפתחת <b>לשונית עורך אחת</b> ליד העורך; לחיצה שנייה רק מתמקדת בה (לא לשונית נוספת).',
+  ['<code>[settings] changed: … terminal=true …</code>', '<code>[settings] changed: … location=panel …</code>', '<code>[session] open the editor tab place</code> (פעם אחת בלבד)', 'בדיבאג: <code>[stream] &lt;&lt; assistant (1234 chars)</code>'], 'שורות ה-changed וצילום מסך');
+t('2.4', 'הפקודות Show Log ו-Copy Log', ['הפקודה "Claude Code Local: Show Log".', 'הפקודה "Claude Code Local: Copy Log", ואז הדביקו במחברת.'], 'Show Log מציג את הפלט. Copy Log מציג הודעה "היומן הועתק ללוח (N שורות)" והדבקה מכילה את כל השורות.', [], 'אם ההדבקה ריקה או חסרה');
+
+g('2א. מקום אחד ושיחות במקביל (תיקון 1)');
+t('P.1', 'כלל אחד לפתיחה', ['סגרו את סרגל הצד.', 'לחצו על כפתור Claude בסרגל הכלים של העורך; סגרו שוב את סרגל הצד; לחצו על "✻ Claude" בשורת המצב; ואז Ctrl+Alt+C.', 'פתחו <code>Command Palette</code> והקלידו <code>Claude Code Local</code>.'], 'כל הדרכים פותחות את <b>אותו</b> סרגל צד עם <b>אותה</b> שיחה (לא שיחה חדשה ולא לשונית). בפקודות יש "פתיחת Claude" אחת; אין יותר "פתיחה בלשונית חדשה" / "פתיחה בסרגל הצד" ואין סמל "שיחות Claude" נפרד בסרגל הפעילות.', ['<code>[session] new conversation c1 in sidebar; open 1, running in background: none</code> (רק בפתיחה הראשונה)'], PASTE_STD);
+t('P.2', 'שיחה חדשה בזמן ש-Claude עובד (F-2)', ['בקשו תשובה ארוכה (למשל "כתוב 40 שורות על …"; עם fake-claude: <code>slow</code>).', 'בזמן שהיא נכתבת לחצו "שיחה חדשה".', 'כתבו משהו בשיחה החדשה.', 'פתחו ☰ והסתכלו על השיחה הראשונה; כשהיא מסתיימת חזרו אליה.'], 'נפתחת מיד שיחה חדשה; הראשונה <b>לא נעצרת</b> וממשיכה ברקע (נקודה כתומה מהבהבת "עובדת" ברשימה). כשהיא מסתיימת: הודעה "שיחה ברקע סיימה", נקודה כתומה על ☰ ומספר על סמל סרגל הצד. בחזרה אליה התשובה המלאה מוצגת, כולל מה שנכתב ברקע.', ['<code>[session] new conversation c2 in sidebar; open 2, running in background: c1</code>', '<code>[session] switch c1 -&gt; c2 (c1 keeps running in the background)</code>', '<code>[session] background conversation c1 finished</code>', '<code>[session] switch c2 -&gt; c1 (c2 idle)</code>'], PASTE_STD);
+t('P.3', 'בקשת הרשאה בשיחה ברקע', ['במצב "לשאול לפני עריכה" בקשו "הרץ את הפקודה dir" (עם fake-claude: <code>tool</code>).', 'מיד לחצו "שיחה חדשה" לפני שכרטיס ההרשאה מופיע.', 'חכו כמה שניות; פתחו ☰ ועברו לשיחה הראשונה; ענו "1 כן".'], 'כש-Claude מבקש הרשאה בשיחה המוסתרת: הודעה "שיחה ברקע ממתינה לאישור", נקודה <b>כחולה</b> על ☰ ובשורה ברשימה ("ממתינה לאישור"), מספר על סמל סרגל הצד. בחזרה לשיחה כרטיס ההרשאה מחכה (1/2/3; אפשר גם להקיש 1). אחרי אישור Claude ממשיך.', ['<code>[permission] request &lt;id&gt; tool=Bash (conversation c1 is hidden)</code>', '<code>[session] background conversation c1 waits for permission</code>', '<code>[permission] answer &lt;id&gt; allow</code>'], PASTE_STD);
+t('P.4', 'רשימת השיחות (☰)', ['פתחו ☰. הקלידו בחיפוש חלק משם שיחה; עברו בין הכול / פעילות / ממתינות / הסתיימו.', 'בשיחה פתוחה: כתבו טקסט בתיבה בלי לשלוח, עברו לשיחה אחרת וחזרו.', 'לחצו על העיפרון ליד שיחה שכבר נשלחה בה הודעה, תנו שם חדש ו-Enter.', 'סגרו שיחה בכפתור ✕ (בשיחה שעובדת: "לסגור?" ואישור).', 'Esc סוגר את המגירה; חצים למעלה/למטה עוברים בין שורות.'], 'מגירה נפתחת מימין: "פתוחות" עם נקודות מצב, ומתחת השיחות הקודמות לפי ימים עם זמן קצר. הטקסט שלא נשלח חוזר לתיבה. השם מתעדכן (דרך <code>/rename</code> של ה-CLI). שיחה שנסגרה נעלמת מ"פתוחות" (ה-CLI שלה נעצר).', ['<code>[history] drawer: N open, M past</code>', '<code>[history] rename session &lt;id&gt; (N chars)</code>', '<code>[session] close c2 (busy=false, session=&lt;id&gt;)</code>'], PASTE_STD);
+t('P.5', 'פתיחת שיחה קודמת בלי כפילות', ['ב-☰ לחצו על שיחה קודמת כשהשיחה הנוכחית ריקה.', 'שלחו בה הודעה; פתחו ☰ ולחצו שוב על אותה שיחה (עכשיו תחת "פתוחות").', 'הפקודה "Claude Code Local: המשך את השיחה האחרונה".'], 'בשיחה ריקה השיחה הקודמת נטענת במקומה (בלי שיחה נוספת). שיחה שכבר פתוחה רק מוצגת - לא נפתחת פעם שנייה. "המשך את השיחה האחרונה" פותחת או מציגה אותה באותו סרגל צד.', ['<code>[session] open session &lt;id&gt; in the empty conversation c1</code>', '<code>[session] load &lt;id&gt;</code>', '<code>[spawn] start … --resume &lt;id&gt; …</code>'], PASTE_STD);
+t('P.6', 'תור הודעות בשיחה ברקע', ['בקשו תשובה ארוכה, ובזמן שהיא נכתבת שלחו עוד הודעה (נכנסת לתור "ממתין").', 'לחצו "שיחה חדשה" לפני שהתשובה מסתיימת.', 'חכו לסיום וחזרו לשיחה הראשונה.'], 'ההודעה שבתור נשלחת לבד כשהתור הראשון מסתיים, גם כשהשיחה מוסתרת; בחזרה רואים את שתי התשובות.', ['<code>[queue] add (… chars, 0 images)</code>', '<code>[queue] send next queued (hidden conversation c1, 0 left)</code>'], PASTE_STD);
+
+g('3. פתיחה בטרמינל');
+t('3.1', 'Open in Terminal', ['הפקודה "Claude Code Local: Open in Terminal".'], 'נפתח טרמינל בשם "Claude Code" עם הממשק המקורי של ה-CLI, באותה תיקייה.', [], 'צילום מסך של הטרמינל');
+
+g('4. צ\'אט בסיסי');
+t('4.1', 'הודעה ותשובה', ['שלחו "ספר לי בדיחה קצרה".', 'במהלך התשובה הסתכלו על הספינר וכפתור העצירה.'], 'התשובה זורמת, Markdown מוצג נכון, בסוף שורת "תור: קלט X · פלט Y". Enter שולח, Shift+Enter שורה חדשה.',
+  ['<code>[stream] send (… chars, 0 images, session=new)</code>', '<code>[context] used=… max=…</code> בסיום התור'], PASTE_STD);
+t('4.2', 'עצירה', ['בקשו תשובה ארוכה ולחצו עצירה (Esc/כפתור).'], 'התור נעצר ומסומן כעצור (לא כשגיאה); אפשר לשלוח שוב.', ['<code>[stream] interrupt (stop pressed)</code>', '<code>[control] request ext-N interrupt</code>'], PASTE_STD);
+t('4.3', 'שיחה חדשה ומצב הרשאות', ['כשאין עבודה, לחצו על כפתור "שיחה חדשה" (בועה עם +) בכותרת.', 'החליפו מצב בכפתור המצב שליד כפתור השליחה (לשאול לפני עריכה / עריכה אוטומטית / מצב תכנון).'], 'נפתחת שיחה ריקה חדשה; הקודמת נשארת ברשימת השיחות (☰). המצב מתחלף (לא בזמן ש-Claude עובד).', ['<code>[session] new conversation c2 in sidebar; open 2, running in background: none</code>', '<code>[session] switch c1 -&gt; c2 (c1 idle)</code>', '<code>[session] set mode default -&gt; plan</code>', '<code>[control] request ext-N set_permission_mode</code>'], PASTE_STD);
+
+g('5. הרשאות');
+t('5.1', 'בקשת הרשאה', ['במצב רגיל בקשו: "צור קובץ test.txt עם המילה hi".', 'בכרטיס ההרשאה לחצו "אישור".', 'חזרו על כך ולחצו "דחייה".', 'פעם נוספת: "אשר תמיד" (אם מוצג).'], 'כרטיס מופיע לפני הכלי; אישור מבצע; דחייה מחזירה הודעת דחייה ל-Claude; "תמיד" לא שואל שוב באותה הצעה.',
+  ['<code>[permission] request req_… tool=Write</code>', '<code>[permission] answer req_… allow</code> / <code>deny</code> / <code>allow (always)</code>'], PASTE_STD);
+t('5.2', 'עצירה בזמן בקשה', ['הפעילו בקשת הרשאה ולחצו עצירה לפני שענו.'], 'הכרטיס נעלם, הבקשה נדחית עם interrupt.', ['<code>[permission] auto-deny req_… (interrupted)</code>'], PASTE_STD);
+
+g('6. תפריט / וקבוצות');
+t('6.1', 'תפריט סלאש', ['הקלידו <code>/</code> בתחילת התיבה.', 'סננו (<code>/co</code>), נווטו בחצים, Enter.', 'בחרו פקודה מקבוצת "בטרמינל בלבד" (למשל <code>/doctor</code>).'], 'קבוצות: פקודות, כישורים, "בטרמינל בלבד" (אפור). פקודה כזו מציגה כרטיס עם כפתור "פתח בטרמינל" ולא נשלחת.',
+  ['בבחירת פקודה רגילה ושליחה: <code>[stream] send …</code>', 'בכרטיס טרמינל-בלבד: אין <code>send</code>'], PASTE_STD);
+
+g('7. הזכרות @');
+t('7.1', '@ קבצים', ['הקלידו <code>@</code> ואותיות משם קובץ.', 'בחרו קובץ ושלחו "מה הקובץ הזה?".'], 'רשימת קבצים ותיקיות מדורגת, קבצי gitignore מוסתרים (כשההגדרה פעילה). נכנס <code>@path</code>.', ['(בכשל) <code>[control] mention listing failed: …</code>'], PASTE_STD);
+t('7.2', 'Alt+K', ['פתחו קובץ בעורך ולחצו Alt+K.'], '<code>@נתיב</code> של הקובץ נכנס לתיבת הצ\'אט. (בחירת שורות לא נבנתה.)', [], 'צילום מסך');
+
+g('8. תמונות');
+t('8.1', 'הדבקה וגרירה', ['הדביקו תמונה (Ctrl+V) לתיבה.', 'גררו קובץ תמונה עם Shift.', 'שלחו "תאר את התמונה".'], 'מופיעה תצוגה מוקדמת; נשלחת כבלוק תמונה; גרירת קובץ רגיל הופכת ל-<code>@path</code>.', ['<code>[stream] send (… chars, 1 images, session=…)</code>'], PASTE_STD);
+
+g('9. תור הודעות');
+t('9.1', 'תור וביטול', ['שלחו בקשה ארוכה.', 'בזמן העבודה שלחו עוד שתי הודעות.', 'בטלו אחת מהן בבועה האפורה.'], 'ההודעות מופיעות כבועות "ממתין". המבוטלת נעלמת; השנייה נשלחת אוטומטית כשהתור מסתיים.',
+  ['<code>[queue] ui: add (N chars, 0 images)</code>', '<code>[queue] ui: cancel</code>', '<code>[queue] ui: send next queued</code>'], PASTE_STD);
+
+g('10. היסטוריית הודעות');
+t('10.1', 'חץ למעלה', ['בתיבה ריקה לחצו חץ למעלה כמה פעמים.'], 'עוברים על ההודעות ששלחתם בשיחה הזו.', [], 'מה הוצג');
+
+g('11. /plan');
+t('11.1', 'תכנון', ['הקלידו <code>/plan</code> ושלחו (Enter).', 'בקשו תוכנית; בסיום לחצו "פתיחת התוכנית בעורך".', '<code>/plan open</code>.'], 'המצב עובר ל-plan ללא שליחת ההודעה ל-CLI. התוכנית נפתחת כמסמך Markdown לקריאה בלבד.', ['<code>[session] set mode … -&gt; plan</code>'], PASTE_STD);
+
+g('12. שיחות קודמות');
+t('12.1', 'שיחות קודמות ב-☰', ['פתחו ☰ (אין יותר תצוגת שיחות נפרדת בסרגל הפעילות).', 'החליפו מסנן: הכול / פעילות / ממתינות / הסתיימו.', 'לחצו על שיחה ישנה.'], 'רשימת שיחות התיקייה, החדשות ראשונות, מקובצות לפי היום / אתמול / השבוע / קודם. השיחה נפתחת עם ההודעות הקודמות (בסרגל הצד) וממשיכה עם --resume.',
+  ['<code>[history] drawer: N open, M past</code>', '<code>[session] load &lt;id&gt;</code>', '<code>[spawn] start … --resume &lt;id&gt; …</code>'], PASTE_STD);
+t('12.2', 'שינוי שם', ['ב-☰ לחצו על העיפרון ליד שיחה (שלא עובדת כרגע), הקלידו שם ו-Enter.'], 'השם מתעדכן ברשימה ובכותרת (נשלח <code>/rename</code> ל-CLI כהודעה רגילה). התוסף לא כותב קבצי תמלול.', ['<code>[history] rename session &lt;id&gt; (N chars)</code>'], PASTE_STD);
+t('12.3', 'Ctrl+Shift+T וסימונים', ['סגרו שיחה שנשלחה בה הודעה (✕ ב-☰).', 'לחצו Ctrl+Shift+T כשהמיקוד בצ\'אט (או הפקודה "פתיחה מחדש של שיחה שנסגרה").', 'עם <code>preferredLocation</code> = <code>panel</code>: הסתירו את הלשונית בזמן שיחה ברקע עובדת / ממתינה.'], 'השיחה שנסגרה נפתחת מחדש באותו מקום. בסרגל הצד: מספר על הסמל ונקודה על ☰. בלשונית עורך: 🔵 / 🟠 בכותרת הלשונית לשיחה מוסתרת שממתינה / שהסתיימה.', ['<code>[session] new conversation c3 in sidebar (resume &lt;id&gt;); …</code>'], 'צילום מסך של הסימונים');
+
+g('13. מודל, הקשר, עצירה והחלפה');
+t('13.1', 'בורר מודלים', ['פתחו את בורר המודלים.', 'בחרו מודל אחר (כשאין עבודה).'], 'רשימה מהשער (gateway) אחרי סינון. ההחלפה מפעילה מחדש את ה-CLI עם <code>--model</code> והודעה "המודל הוחלף".',
+  ['<code>[model-switch] default -&gt; &lt;model&gt;, restart=true</code>', '<code>[spawn] start … --model &lt;model&gt; … resume=true</code>', '(בכשל רשימה) <code>[model-switch] model list failed: …</code>'], PASTE_STD);
+t('13.2', 'מד הקשר', ['שלחו כמה הודעות והסתכלו על האחוז ליד כפתור המצב.', 'רחפו עליו; לחצו עליו.'], 'האחוז מתעדכן אחרי כל תור; צהוב מעל 70%, אדום מעל 85%; בריחוף מופיעים המספרים המלאים. <b>לחיצה לא עושה כלום</b> (לכיווץ כותבים <code>/compact</code>).', ['<code>[context] used=… max=…</code>'], PASTE_STD);
+t('13.3', 'עצירה והחלפה', ['בזמן עבודה לחצו על כפתור המודל (הגלולה) ובחרו מודל אחר.', 'אשרו בחלון האזהרה.'], 'כל פריט ברשימה כתוב "עצירת התור והחלפת מודל"; חלון אזהרה; התור נעצר והמודל מוחלף. ללא האישור - אין שינוי.', ['<code>[model-switch] stop-and-switch to … : interrupting</code>', '<code>[stream] interrupt (stop pressed)</code>', '<code>[model-switch] … -&gt; …, restart=true</code>'], PASTE_STD);
+
+g('14. MCP');
+t('14.1', 'דיאלוג MCP', ['פתחו את דיאלוג MCP (כפתור בכותרת).', 'רענון סטטוס; נתקו/חברו שרת; הוסיפו והסירו שרת בדיקה.'], 'רשימת שרתים עם סטטוס. הוספה/הסרה רצות דרך <code>claude mcp</code> ותחולנה בשיחה חדשה. ללא OAuth.',
+  ['<code>[mcp] action status</code>', '<code>[mcp] status: N servers</code>', '<code>[mcp] action toggle server=…</code>', '<code>[mcp] cli mcp add ok=true timedOut=false</code>'], PASTE_STD);
+
+g('15. כרטיס שגיאת CLI');
+t('15.1', 'claudePath שבור', ['שנו <code>claudeLocal.claudePath</code> לנתיב שלא קיים; פתחו שיחה חדשה ושלחו הודעה.', 'נסו גם נתיב ל-<code>claude.cmd</code>.'], 'מופיעה שגיאה וכרטיס עזרה בעברית: רשימת בדיקה, כפתור לפתיחת settings.json; עם <code>.cmd</code> גם אזהרה וכפתור להגדרה.', ['<code>[spawn] exit code=… error=ENOENT</code>', '<code>[error-card] shown for claudePath=… (code=…)</code>'], PASTE_STD);
+
+g('16. קישור URI');
+t('16.1', 'vscode://local.claude-local/open', ['פתחו בדפדפן/Win+R: <code>vscode://local.claude-local/open?prompt=hello</code>.', 'אשרו בחלון; חזרו וסרבו.', '<code>session=</code> פותח שיחה קודמת לפי המזהה שלה. את המזהה לוקחים משם קובץ ה-.jsonl ב-<code>~/.claude/projects/…</code> (בלי הסיומת), או מהרשימה ☰. נסו קישור כזה, למשל <code>vscode://local.claude-local/open?session=&lt;id&gt;</code>, עם מזהה תקין ולא תקין.'], 'חלון אישור מודאלי. באישור Claude נפתח במקום הקבוע (סרגל הצד) והטקסט נכנס לתיבה <b>ולא נשלח</b>. עם <code>session</code> נפתחת (או מוצגת, אם כבר פתוחה) השיחה הקודמת בעלת המזהה הזה. בקישור פגום - התעלמות.',
+  ['<code>[uri] received /open (prompt 5 chars, session none)</code>', '<code>[uri] user confirmed</code> / <code>declined</code>', '<code>[uri] ignored … (…)</code>'], PASTE_STD);
+
+g('17. נקודות שחזור');
+t('17.1', 'Esc Esc: שחזור קוד ופיצול', ['בקשו מ-Claude ליצור/לשנות קובץ.', 'לחצו Esc Esc.', 'בחרו הודעה ו"שחזור הקוד" - אשרו.', 'שוב Esc Esc ו"פיצול השיחה".'], 'רשימת הודעות; שחזור מראה כמה קבצים ושואל; הקובץ חוזר. פיצול ממשיך בשיחה חדשה והמקורית נשמרת.',
+  ['<code>[checkpoint] rewind menu (&lt;n&gt; checkpoints)</code>', '<code>[checkpoint] picked &lt;uuid&gt; action=code</code> (או <code>action=fork</code>)', '<code>[checkpoint] rewind_files dry run &lt;uuid&gt;: files=&lt;n&gt;</code>', '<code>[control] request ext-N rewind_files</code>', 'אם סירבתם באישור: <code>[checkpoint] rewind &lt;uuid&gt; cancelled at confirm</code>; אם אישרתם: <code>[checkpoint] rewind_files done &lt;uuid&gt;</code>', 'בפיצול: <code>[checkpoint] fork session &lt;id&gt;</code> ואז <code>[spawn] start … --resume … --fork-session …</code>'], PASTE_STD);
+
+g('18. /diff');
+t('18.1', 'שינויים בשיחה', ['לאחר שClaude שינה קבצים הקלידו <code>/diff</code>.', 'בחרו קובץ.', 'נסו בשיחה בלי שינויים.'], 'QuickPick של הקבצים ו-diff לקריאה בלבד. בלי שינויים - הודעה "Claude עוד לא שינה קבצים בשיחה הזו.". לא נשלח ל-CLI. עם fake-claude: שלחו "edit" ואז <code>/diff</code>.', ['<code>[diff] command</code>', '<code>[diff] files 2</code>', 'אחרי בחירת קובץ: <code>[diff] open diff (שינוי אחד)</code>', 'בשיחה בלי שינויים: <code>[diff] files 0</code>'], PASTE_STD);
+
+g('19. משימות רקע');
+t('19.1', 'משימת רקע ועצירה', ['בקשו: "הרץ ברקע sleep 60".', 'צפו בסרגל מעל התיבה; לחצו על ריבוע העצירה הקטן.'], 'משימה רצה מופיעה עם נקודה כתומה וכפתור עצירה קטן (ריבוע, אדום בריחוף); אחרי עצירה היא מסומנת "נעצר" ונשארת עד אתחול התהליך.', ['<code>[background] tasks now 1</code>', 'בלחיצה על עצירה: <code>[background] stop_task bg_fake_1</code> (עם ה-CLI האמיתי: מזהה אחר), <code>[control] request ext-N stop_task</code>, ואז <code>[background] tasks now 1</code> (המשימה מוצגת כעצורה)', '<i>עם fake-claude שלחו "background"</i>'], PASTE_STD);
+
+g('20. רשימת המשימות של Claude');
+t('20.1', 'צ\'קליסט', ['בקשו משימה רב-שלבית ("תכנן וצור 3 קבצים, עם רשימת משימות").'], 'רשימה מתקפלת "המשימות של Claude (done/total)" עם ○ ◐ ✓. עם fake-claude שלחו "tasks".', ['<code>[tasks] list now 1 (done 0)</code>', '… (עדכונים בהמשך התור)', '<code>[tasks] list now 2 (done 1)</code> (בסוף)'], PASTE_STD);
+
+g('21. תצוגה');
+t('21.1', 'הגדרות תצוגה', ['הפעילו בזה אחר זה: <code>focusView</code>, <code>showMessageTimestamps</code>, <code>prefersReducedMotion</code>, <code>colorMode</code> = daltonized.', 'שנו <code>spinnerVerbs</code>.'], 'תצוגת מיקוד מסתירה שורות כלים/חשיבה; חותמות זמן על הודעות חדשות; אנימציות מופחתות; פלטה מותאמת לעיוורון צבעים. ההגדרות חלות מיד.',
+  ['<code>[settings] changed: … focusView=true timestamps=true colorMode=daltonized</code>'], PASTE_STD);
+
+g('22. נגישות');
+t('22.1', 'קורא מסך (NVDA/Narrator) - אופציונלי, אפשר לדלג', ['הפעילו קורא מסך, נווטו בכותרות (H).', 'שלחו הודעה וחכו לתשובה; הפעילו בקשת הרשאה.'], 'לפני כל הודעה כותרת "אתה"/"Claude". מוכרזים: תחילת/סוף עבודה, בקשת הרשאה, שגיאה (בלי הכרזה כפולה של התשובה).', [], 'איזה קורא מסך + מה לא הוכרז');
+
+g('23. כרטיסי סוכנים');
+t('23.1', 'כרטיס סוכן (fake-claude)', [
+  'הגדירו <code>claudeLocal.claudePath</code> ל-<code>dev\\fake-claude.cmd</code> ופתחו שיחה חדשה.',
+  'שלחו הודעה שמכילה "agent".',
+  'צפו בכרטיס מיד אחרי שורת הכלי "Agent": קודם מצב "רץ", ואז "הסתיים".',
+  'פתחו את הכרטיס (לחיצה).',
+  'לחצו "+" (שיחה חדשה), ואחר כך טענו שיחה קודמת מהרשימה.'
+], 'מיד אחרי שורת הכלי "Agent" מופיע כרטיס מתקפל "general-purpose · רשימת קבצים" במצב "רץ" ואז "הסתיים", עם מטא כמו "כלי אחד · 1.5 שנ׳". בפתיחה: הכלי "Glob" עם "*" ו-✓, והסיכום "נמצאו שני קבצים: a.js, b.js" (תוצאת כלי ה-Agent עצמה היא "(no content)"). שיחה חדשה וטעינת שיחה קודמת מנקות את הכרטיסים (חי בלבד, לא נבנה מחדש מתמלולים).',
+  ['<code>[agents] card toolu_fake_agent_&lt;n&gt; started (subagent=general-purpose, background=false)</code>', '<code>[agents] card toolu_fake_agent_&lt;n&gt; done (tools=1, ms=1500, summary=yes)</code>'], PASTE_STD);
+
+g('24. מחוון /loop');
+t('24.1', 'יצירה, תור עצמאי ועצירה (fake-claude)', [
+  'עם fake-claude שלחו "loop" (אשרו את בקשת ההרשאה ל-CronCreate אם מופיעה).',
+  'צפו בסרגל מעל התיבה.',
+  'חכו כ-3 שניות; בזמן הזה הקלידו ושלחו הודעה (היא אמורה להיות בתור).',
+  'לחצו "עצירה" בסרגל כש-Claude לא עובד.'
+], 'מעל התיבה סרגל "משימות מתוזמנות (/loop)" עם שורה "🔁 Every minute · Reply with the single word PING", "הבא: HH:MM" (הדקה השלמה הבאה) וכפתור "עצירה". כעבור כ-3 שניות מתחיל תור עצמאי: שורה "⏰ Claude התחיל תור בעצמו (למשל משימה מתוזמנת של /loop)", התשובה "PING", והתור מסתיים כרגיל; הודעה שהוקלדה בינתיים ממתינה בתור ונשלחת אחריו. בעצירה: הודעה "ביקשתי מ-Claude לבטל את המשימה המתוזמנת.", שורת כלי CronDelete, והסרגל נעלם.',
+  ['<code>[loop] jobs now 1 (fakejob1 "*/1 * * * *")</code>', '<code>[loop] self-started turn (no user message)</code>', '<code>[loop] stop requested for job fakejob1 (asks Claude to run CronDelete)</code>', '<code>[loop] jobs now 0</code>'], PASTE_STD);
+t('24.2', 'עצירה בזמן עבודה והחלפת מודל', [
+  'צרו משימה (שלחו "loop").',
+  'בזמן ש-Claude עובד (תור עצמאי או כל תור ארוך) לחצו "עצירה" בסרגל.',
+  'כש-Claude לא עובד, החליפו מודל בבורר (זה מפעיל מחדש את ה-CLI).'
+], 'בעצירה בזמן עבודה מוצגת ההודעה "אפשר לעצור את המשימה המתוזמנת כש-Claude לא עובד. נסו שוב בסיום התור." והמשימה נשארת. אחרי החלפת המודל הסרגל נעלם.',
+  ['<code>[loop] jobs cleared (new CLI process)</code>'], PASTE_STD);
+t('24.3', '/loop עם ה-CLI האמיתי (לא מאומת)', [
+  'עם <code>claude-bin.exe</code> אמיתי, <b>בתוך הצ\'אט של התוסף (לא בטרמינל)</b>, שלחו <code>/loop 1m Reply with the single word PING</code>.',
+  'חכו לתור העצמאי, ואז לחצו "עצירה".'
+], 'לא מאומת מול ה-CLI האמיתי: רצף התור העצמאי, פירוש cron בשעון מקומי, והאם המודל מציית לבקשת הביטול. רשמו מה קרה בפועל.',
+  ['אותן שורות <code>[loop] …</code> כמו ב-24.1'], PASTE_STD);
+
+const KEY = 'cl-manual-tests-v1';
+let S = {};
+try { S = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { S = {}; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+const root = document.getElementById('root');
+let cur = '';
+// A location chip is added only when the step text clearly says where it is done.
+function where(step) {
+  if (/code --extensionDevelopmentPath|where\.exe|(^|>)\s*node |PowerShell|(^|>)בטרמינל:/i.test(step)) return '<span class="chip ps">PowerShell (מחוץ ל-VS Code)</span>';
+  if (/הפקודה\s*(&quot;|")|Command Palette|Ctrl\+Shift\+P|Preferences:/i.test(step)) return '<span class="chip">Command Palette (Ctrl+Shift+P)</span>';
+  if (/Settings|הגדרות|claudeLocal\.[A-Za-z.]+|\b(preferredLocation|useTerminal|logLevel|lockEditorGroups|enableNewConversationShortcut|environmentVariables|claudePath|gatewayUrl|modelDenylist|focusView|showMessageTimestamps|prefersReducedMotion|colorMode|respectGitIgnore|spinnerVerbs|scrollToBottomOnSend|useCtrlEnterToSend)\b/.test(step) && /שנו|הגדירו|הגדרה|Settings|כבו|הדליקו|הפעילו|ערכו/.test(step)) return '<span class="chip">הגדרות (Ctrl+,)</span>';
+  if (/Output|בלוג|בפלט/.test(step)) return '<span class="chip">Output</span>';
+  return '';
+}
+const steps = (a) => a.length ? `<ol>${a.map((x) => `<li>${where(x)}${x}</li>`).join('')}</ol>` : '<div><i>אין שורה ייעודית</i></div>';
+const list = (a, tag) => a.length ? `<${tag}>${a.map((x) => `<li>${x}</li>`).join('')}</${tag}>` : '<div><i>אין שורה ייעודית</i></div>';
+for (const x of T) {
+  if (x.g !== cur) { cur = x.g; const h = document.createElement('h2'); h.textContent = cur; root.appendChild(h); }
+  const d = document.createElement('div'); d.className = 'test'; d.id = 't' + x.id;
+  d.innerHTML = `<div class="head"><b>${x.id} ${x.title}</b>
+    <label><input type="checkbox" data-k="pass"> עבר</label> <label><input type="checkbox" data-k="fail"> נכשל</label></div>
+    <div class="lbl">צעדים</div>${steps(x.steps)}
+    <div class="lbl">תוצאה צפויה</div><div>${x.expect}</div>
+    <div class="lbl">שורות לוג צפויות (Output &gt; Claude Code Local)</div>${list(x.log, 'ul')}
+    <div class="lbl">אם נכשל, הדביקו בשיחה</div><div>${x.paste}</div>
+    <textarea data-k="note" placeholder="הערות"></textarea>`;
+  root.appendChild(d);
+  const st = S[x.id] || (S[x.id] = {});
+  d.querySelectorAll('[data-k]').forEach((el) => {
+    const k = el.dataset.k;
+    if (el.type === 'checkbox') el.checked = !!st[k]; else el.value = st.note || '';
+    el.addEventListener('input', () => {
+      if (el.type === 'checkbox') { st[k] = el.checked; if (el.checked) { const o = k === 'pass' ? 'fail' : 'pass'; st[o] = false; d.querySelector(`[data-k=${o}]`).checked = false; } } else st.note = el.value;
+      refresh(d, st); save();
+    });
+  });
+  refresh(d, st);
+}
+function refresh(d, st) {
+  d.classList.toggle('pass', !!st.pass); d.classList.toggle('fail', !!st.fail);
+  const p = T.filter((x) => S[x.id] && S[x.id].pass).length, f = T.filter((x) => S[x.id] && S[x.id].fail).length;
+  document.getElementById('count').textContent = `עברו ${p} · נכשלו ${f} · מתוך ${T.length}`;
+}
+function summary() {
+  return T.map((x) => {
+    const s = S[x.id] || {};
+    const r = s.pass ? 'PASS' : s.fail ? 'FAIL' : 'NOT RUN';
+    return `${x.id} ${x.title}: ${r}${s.note ? ' - ' + s.note.replace(/\s+/g, ' ') : ''}`;
+  }).join('\n');
+}
+function flash(text) { const m = document.getElementById('msg'); m.textContent = text; setTimeout(() => { m.textContent = ''; }, 3000); }
+document.getElementById('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(summary()); flash('הועתק'); }
+  catch (e) { const ta = document.createElement('textarea'); ta.value = summary(); document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); flash('הועתק'); } catch (e2) { flash('ההעתקה נכשלה'); } ta.remove(); }
+});
+document.getElementById('reset').addEventListener('click', () => {
+  if (!confirm('לאפס את כל הסימונים וההערות?')) return;
+  S = {}; save(); location.reload();
+});
+</script>
+</body>
+</html>
